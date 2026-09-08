@@ -1,0 +1,25 @@
+# --- Entorno -------------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+.env
+
+# --- Datos ---------------------------------------------------------------
+# El dataset vive fuera del repo, en 10_TFM/. Nunca versionarlo.
+*.csv
+*.parquet
+
+# --- Artefactos generados ------------------------------------------------
+# Modelos, figuras e informes se regeneran ejecutando el codigo.
+artifacts/
+*.pkl
+*.joblib
+
+# --- Notebooks -----------------------------------------------------------
+.ipynb_checkpoints/
+
+# --- Sistema / editor ----------------------------------------------------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
