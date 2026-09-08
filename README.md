@@ -25,8 +25,9 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 
 | Módulo | Estado |
 |---|---|
-| EDA y caracterización del dataset | **completado** — `notebooks/01_eda.ipynb` |
-| Esquema SQL Server | pendiente |
+| EDA y caracterización del dataset | **completado** — [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) |
+| Esquema SQL Server | en curso |
+| Variables derivadas (ciclo de trabajo) | pendiente |
 | Modelo supervisado binario (comparativa de algoritmos) | pendiente |
 | Isolation Forest (detección de anomalías) | pendiente |
 | SHAP sobre ambos modelos | pendiente |
@@ -49,6 +50,16 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 
 El CSV pesa 218 MB y **no está versionado**: vive en la carpeta padre (`10_TFM/`). `src/config.py` resuelve la ruta, así que no hace falta tocar código para reubicarlo.
 
+## Qué reveló el análisis exploratorio
+
+**La fuga tiene una firma física inequívoca: el compresor deja de ciclar.** En condiciones normales alterna entre carga y vacío y pasa un 14 % del tiempo comprimiendo. Durante las cuatro incidencias documentadas, sin excepción, pasa entre el 97 % y el 100 %: el aire se escapa tan rápido que nunca alcanza la presión de corte y el regulador jamás ordena volver a vacío.
+
+Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **arranques por hora bajan** durante la avería, de 2,8 a prácticamente cero. No es que el compresor arranque más, es que no llega a parar. Un contador de arranques usado como indicador de fuga daría exactamente la señal contraria a la correcta.
+
+**Un ROC-AUC alto no probará nada.** `DV_pressure` alcanza por sí sola un AUC de 0,99 y `Oil_temperature` de 0,98, sin modelo de por medio. Cualquiera puede llegar a 0,99 con una variable y un umbral, así que la evaluación se apoyará en incidencias no vistas, antelación de la detección y revisión de falsos positivos, no en la métrica agregada.
+
+**La etiqueta está incompleta.** Hay al menos cinco días con carga casi permanente, indistinguible de la de las incidencias documentadas, que no aparecen en ningún parte de mantenimiento. Los partes registran las averías que alguien documentó, no todas las que ocurrieron: la precisión medida será una cota inferior de la real.
+
 ## Decisiones metodológicas
 
 - **Split temporal, nunca aleatorio.** Con una muestra cada 10 s, un split aleatorio deja instantes contiguos de la misma incidencia a ambos lados del corte: el modelo memoriza vecinos temporales en lugar de aprender el fallo, y las métricas se disparan a valores irreales.
@@ -62,7 +73,8 @@ El CSV pesa 218 MB y **no está versionado**: vive en la carpeta padre (`10_TFM/
 ```
 TFM_IA/
 ├── src/
-│   ├── config.py        rutas, señales y ventanas de fallo (fuente única de verdad)
+│   ├── config.py        rutas, diccionario de señales y ventanas de fallo
+│   ├── viz.py           paleta y estilo comunes a todas las figuras
 │   ├── data/            carga, etiquetado, continuidad temporal, features
 │   ├── models/          entrenamiento y evaluación
 │   ├── xai/             explicabilidad (SHAP)

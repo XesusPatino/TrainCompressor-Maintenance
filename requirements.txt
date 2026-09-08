@@ -27,8 +27,10 @@ nbconvert==7.16.4
 
 # --- Utilidades ------------------------------------------------------------
 pypdf==5.1.0          # lectura de Data Description_Metro.pdf
+sqlglot==25.34.0      # verificacion sintactica de los scripts de sql/
 
 # --- Base de datos (Modulo 1) ---------------------------------------------
+# Se descomentan al implementar la ingesta de telemetria a SQL Server.
 # pyodbc==5.2.0
 # SQLAlchemy==2.0.36
 

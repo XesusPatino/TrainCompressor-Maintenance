@@ -1,0 +1,113 @@
+# Módulo 1 — Base de datos (SQL Server)
+
+Modelo de datos del sistema. Persiste la telemetría del compresor, los partes de mantenimiento, las predicciones de los modelos con su explicación SHAP, y la base de conocimiento del asistente prescriptivo.
+
+## Scripts
+
+| Fichero | Contenido |
+|---|---|
+| `01_schema.sql` | Tablas, claves, índices y restricciones |
+| `02_datos_maestros.sql` | Equipo monitorizado y las 4 incidencias documentadas |
+| `03_vistas.sql` | Vistas de consumo para modelado, dashboard y análisis |
+
+Orden de ejecución: 01 → 02 → 03. Los tres son reejecutables.
+
+```bash
+sqlcmd -S localhost -d TFM_MetroPT -i sql/01_schema.sql -i sql/02_datos_maestros.sql -i sql/03_vistas.sql
+```
+
+La telemetría (1,5 millones de filas) no se carga desde SQL: se ingiere por lotes desde Python, junto con el módulo de API.
+
+## Modelo de datos
+
+```mermaid
+erDiagram
+    Equipos ||--o{ Telemetria_MES : "registra"
+    Equipos ||--o{ Historico_Incidencias : "sufre"
+    Equipos ||--o{ Predicciones_ML : "es evaluado en"
+    Modelos ||--o{ Predicciones_ML : "emite"
+    Predicciones_ML ||--o{ Explicaciones_SHAP : "se explica con"
+    Predicciones_ML |o--o{ Historico_Incidencias : "confirmada como"
+    Base_Conocimiento_RAG ||--o{ Fragmentos_RAG : "se indexa en"
+
+    Equipos {
+        int equipo_id PK
+        nvarchar codigo UK
+        nvarchar tipo_equipo
+    }
+    Telemetria_MES {
+        int equipo_id PK_FK
+        datetime2 fecha_hora PK
+        decimal TP2_TP3_H1_etc
+        bit COMP_DV_eletric_etc
+    }
+    Historico_Incidencias {
+        int incidencia_id PK
+        datetime2 fecha_inicio
+        datetime2 fecha_fin
+        nvarchar tipo_fallo
+        nvarchar origen
+        bit confirmada
+        bigint prediccion_id FK
+    }
+    Modelos {
+        int modelo_id PK
+        nvarchar nombre_version UK
+        nvarchar tipo_modelo
+        nvarchar split_tipo
+        nvarchar metricas
+    }
+    Predicciones_ML {
+        bigint prediccion_id PK
+        datetime2 timestamp_dato
+        datetime2 timestamp_prediccion
+        bit clase_predicha
+        decimal probabilidad
+    }
+    Explicaciones_SHAP {
+        bigint explicacion_id PK
+        nvarchar senal
+        decimal valor_shap
+        tinyint orden
+    }
+    Base_Conocimiento_RAG {
+        int documento_id PK
+        nvarchar titulo
+        nvarchar categoria
+        nvarchar contenido
+    }
+    Fragmentos_RAG {
+        int fragmento_id PK
+        nvarchar texto
+        nvarchar vector_id
+        varbinary embedding
+    }
+```
+
+## Decisiones de diseño
+
+**Los nombres de las columnas de sensor son los del dataset original**, `DV_eletric` incluido, sin la "c". Traducirlos obligaría a mantener un mapeo entre la base de datos y el código Python — exactamente el tipo de duplicidad que produce errores silenciosos. La única excepción es la marca temporal, que pasa de `timestamp` a `fecha_hora`: `timestamp` es el nombre de un tipo de dato de SQL Server y confunde a las herramientas de administración.
+
+**`Telemetria_MES` es una tabla ancha, no un modelo entidad-atributo-valor.** El conjunto de sensores es fijo y conocido, y el acceso es analítico: barridos por rango temporal sobre todas las señales a la vez. Un EAV multiplicaría por quince el número de filas y obligaría a pivotar en cada consulta.
+
+**`DECIMAL` y no `FLOAT`.** En un registro auditable los valores deben reproducirse exactamente entre la base de datos y el informe de mantenimiento; el error de representación del binario flotante no es aceptable ahí. Los datos llegan a cuatro decimales (`Motor_current = 0,0425`), de ahí `DECIMAL(8,4)`.
+
+**`DATETIME2(0)`**, sin subsegundos: el muestreo real es de 10 s.
+
+**Las incidencias llevan `origen` y `confirmada`.** El EDA detectó episodios de carga casi permanente sin parte de mantenimiento asociado, así que la etiqueta documentada es incompleta. Esos episodios se registran con `confirmada = 0` para dejar constancia, pero quedan fuera del entrenamiento: `vw_TelemetriaEtiquetada` filtra por `confirmada = 1`. Su utilidad llega en el análisis de errores, donde permiten distinguir un falso positivo genuino de una avería que nadie documentó.
+
+**Las explicaciones SHAP van en tabla hija, no en una columna JSON.** El dashboard necesita agregar por señal — «qué sensor explica más alertas este mes» — y con JSON habría que abrir documento por documento.
+
+**La tabla `Modelos` no es opcional.** Una predicción guardada sin saber qué modelo, con qué datos y con qué corte temporal se entrenó no es trazable, y una recomendación de mantenimiento que no se puede reconstruir no sirve para nada. Por eso `split_tipo` y `split_fecha_corte` son columnas propias y no un campo suelto dentro del JSON de métricas: son la decisión metodológica central del proyecto.
+
+**El texto del RAG vive en SQL, los vectores en el almacén vectorial.** `Base_Conocimiento_RAG` es la fuente de verdad auditable; `Fragmentos_RAG` referencia el índice semántico por `vector_id`. Así el índice se puede reconstruir desde cero sin perder contenido, y no se mete en el motor relacional una estructura que no sabe consultar eficientemente. En SQL Server 2025 el campo `embedding` podría sustituirse por el tipo nativo `VECTOR(n)` y resolver la búsqueda dentro del propio motor.
+
+## Escalado
+
+Con 1,5 millones de filas por equipo y siete meses, una tabla sin particionar es perfectamente manejable. Para una flota en producción convendría particionar `Telemetria_MES` por mes sobre `fecha_hora` y comprimir las particiones históricas con compresión de página. Queda documentado, no implementado: excede el alcance del TFM.
+
+## Estado de validación
+
+Los scripts están verificados sintácticamente lote a lote (27 de 28 lotes parsean limpios con `sqlglot`; el restante usa `IF ... BEGIN ... END`, que ese analizador no soporta pero es T-SQL correcto). También está verificado por script que **los 15 nombres de columna de sensor coinciden exactamente** con `src/config.py` y que la vista `vw_TelemetriaEtiquetada` expone las quince.
+
+**No se han ejecutado contra una instancia real**: no hay SQL Server instalado en la máquina de desarrollo. Antes de darlos por buenos conviene lanzarlos una vez contra una instancia (vale LocalDB o un contenedor `mcr.microsoft.com/mssql/server`).
