@@ -19,15 +19,15 @@ Tres capas encadenadas:
 | Explicativa | atribuye la predicción a señales concretas | SHAP |
 | Prescriptiva | redacta la recomendación de mantenimiento | RAG (embeddings + LLM acotado) |
 
-Todo ello expuesto por una API REST y consumido desde un dashboard, con las predicciones persistidas en SQL Server para trazabilidad y auditoría.
+Todo ello expuesto por una API REST y consumido desde un dashboard, con las predicciones persistidas en SQL Server (Azure SQL Database) para trazabilidad y auditoría.
 
 ## Estado del proyecto
 
 | Módulo | Estado |
 |---|---|
 | EDA y caracterización del dataset | **completado** — [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) |
-| Esquema SQL Server | en curso |
-| Variables derivadas (ciclo de trabajo) | pendiente |
+| Base de datos (SQL Server) | esquema **escrito** — [`sql/`](sql/); pendiente de ejecutar sobre Azure SQL e ingesta |
+| Variables derivadas (ciclo de trabajo) | **completado** — [`notebooks/02_features.ipynb`](notebooks/02_features.ipynb) |
 | Modelo supervisado binario (comparativa de algoritmos) | pendiente |
 | Isolation Forest (detección de anomalías) | pendiente |
 | SHAP sobre ambos modelos | pendiente |
@@ -57,6 +57,8 @@ El CSV pesa 218 MB y **no está versionado**: vive en la carpeta padre (`10_TFM/
 Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **arranques por hora bajan** durante la avería, de 2,8 a prácticamente cero. No es que el compresor arranque más, es que no llega a parar. Un contador de arranques usado como indicador de fuga daría exactamente la señal contraria a la correcta.
 
 **Un ROC-AUC alto no probará nada.** `DV_pressure` alcanza por sí sola un AUC de 0,99 y `Oil_temperature` de 0,98, sin modelo de por medio. Cualquiera puede llegar a 0,99 con una variable y un umbral, así que la evaluación se apoyará en incidencias no vistas, antelación de la detección y revisión de falsos positivos, no en la métrica agregada.
+
+**Solo una de las cuatro averías avisa con antelación.** La del 15 de julio muestra una degradación progresiva de más de un día; las otras tres aparecen de golpe, con los días previos en la línea base. El sistema es por tanto, ante todo, un **detector**: identifica la fuga en curso de forma muy fiable y, en un caso de cuatro, la habría anticipado. Presentarlo como puramente predictivo sobrepasaría lo que estos datos sostienen.
 
 **La etiqueta está incompleta.** Hay al menos cinco días con carga casi permanente, indistinguible de la de las incidencias documentadas, que no aparecen en ningún parte de mantenimiento. Los partes registran las averías que alguien documentó, no todas las que ocurrieron: la precisión medida será una cota inferior de la real.
 
