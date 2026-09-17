@@ -154,6 +154,14 @@ CREATE TABLE dbo.Historico_Incidencias
     equipo_id           INT             NOT NULL,
     fecha_inicio        DATETIME2(0)    NOT NULL,
     fecha_fin           DATETIME2(0)    NOT NULL,
+
+    -- Momento en que se intervino el equipo. Es la referencia operativa para
+    -- medir la antelacion: la empresa exige detectar la averia al menos dos
+    -- horas antes de que el tren quede fuera de servicio (Veloso et al.,
+    -- Scientific Data 9:764, 2022). Sin esta columna no se puede calcular
+    -- esa metrica, que es la que de verdad importa en mantenimiento.
+    fecha_mantenimiento DATETIME2(0)    NULL,
+
     tipo_fallo          NVARCHAR(50)    NOT NULL,
     severidad           NVARCHAR(20)    NOT NULL,
     descripcion         NVARCHAR(500)   NULL,

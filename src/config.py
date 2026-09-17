@@ -192,6 +192,29 @@ FAILURE_WINDOWS = [
 ]
 
 # ---------------------------------------------------------------------------
+# Referencia operativa
+# ---------------------------------------------------------------------------
+# Momento en que se intervino el equipo tras cada incidencia, en el mismo
+# orden que FAILURE_WINDOWS (Davari et al., SAC '24, Tabla 1). Es la
+# referencia para medir la antelación: lo que importa no es avisar antes de
+# que empiece la fuga, sino a tiempo de retirar el tren sin romper el
+# servicio.
+#
+# Ojo: el PDF de UCI transcribe la segunda como "30 Apr", que es una errata
+# por 30 de mayo.
+MAINTENANCE_TIMES = [
+    "2020-04-19 01:00",
+    "2020-05-30 12:00",
+    "2020-06-08 16:00",
+    "2020-07-16 00:00",
+]
+
+# Requisito fijado por Metro do Porto: detectar la avería al menos dos horas
+# antes de que el tren quede fuera de servicio, para poder retirarlo de la
+# vía con seguridad (Veloso et al., Scientific Data 9:764, 2022).
+REQUIRED_LEAD_HOURS = 2
+
+# ---------------------------------------------------------------------------
 # Muestreo
 # ---------------------------------------------------------------------------
 # La documentación declara 15.169.480 puntos adquiridos a 1 Hz, pero el CSV

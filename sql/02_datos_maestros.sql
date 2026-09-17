@@ -43,28 +43,36 @@ DELETE FROM dbo.Historico_Incidencias
 WHERE equipo_id = @equipo_id
   AND origen IN (N'parte_mantenimiento', N'analisis_eda');
 
+/* Fechas de intervención tomadas de Davari et al. (SAC '24), Tabla 1. Ojo:
+   el PDF de UCI las transcribe con una errata — dice "30 Apr" donde debe
+   decir 30 de mayo. Se corrige aquí.
+
+   La severidad de la incidencia #4 también difiere entre fuentes: UCI la
+   marca como alta y el paper de SAC '24 como media. Se conserva la de UCI
+   por coherencia con la ventana temporal, que es la que usa todo el
+   proyecto, y se deja constancia de la discrepancia. */
 INSERT INTO dbo.Historico_Incidencias
-    (equipo_id, fecha_inicio, fecha_fin, tipo_fallo, severidad, descripcion,
-     origen, confirmada, confirmada_por)
+    (equipo_id, fecha_inicio, fecha_fin, fecha_mantenimiento, tipo_fallo,
+     severidad, descripcion, origen, confirmada, confirmada_por)
 VALUES
-    (@equipo_id, '2020-04-18 00:00:00', '2020-04-18 23:59:00',
+    (@equipo_id, '2020-04-18 00:00:00', '2020-04-18 23:59:00', '2020-04-19 01:00:00',
      N'fuga_aire', N'alta',
      N'Fuga de aire de alto estrés. Parte de mantenimiento del fabricante.',
      N'parte_mantenimiento', 1, N'INESC TEC'),
 
-    (@equipo_id, '2020-05-29 23:30:00', '2020-05-30 06:00:00',
+    (@equipo_id, '2020-05-29 23:30:00', '2020-05-30 06:00:00', '2020-05-30 12:00:00',
      N'fuga_aire', N'alta',
-     N'Fuga de aire de alto estrés. Intervención de mantenimiento el 30 de abril a las 12:00.',
+     N'Fuga de aire de alto estrés. SAC ''24 sitúa el fin de la ventana en 29/05 23:59; se conserva el 30/05 06:00 de UCI.',
      N'parte_mantenimiento', 1, N'INESC TEC'),
 
-    (@equipo_id, '2020-06-05 10:00:00', '2020-06-07 14:30:00',
+    (@equipo_id, '2020-06-05 10:00:00', '2020-06-07 14:30:00', '2020-06-08 16:00:00',
      N'fuga_aire', N'alta',
-     N'Fuga de aire de alto estrés. Intervención de mantenimiento el 8 de junio a las 16:00.',
+     N'Fuga de aire de alto estrés. La telemetría se corta a las 14:19 del 7 de junio, once minutos antes del fin de la ventana.',
      N'parte_mantenimiento', 1, N'INESC TEC'),
 
-    (@equipo_id, '2020-07-15 14:30:00', '2020-07-15 19:00:00',
+    (@equipo_id, '2020-07-15 14:30:00', '2020-07-15 19:00:00', '2020-07-16 00:00:00',
      N'fuga_aire', N'alta',
-     N'Fuga de aire de alto estrés. Intervención de mantenimiento el 16 de julio a las 00:00.',
+     N'Fuga de aire. Única incidencia con degradación progresiva previa. SAC ''24 la clasifica como severidad media.',
      N'parte_mantenimiento', 1, N'INESC TEC');
 GO
 
