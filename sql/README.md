@@ -113,4 +113,17 @@ Con 1,5 millones de filas por equipo y siete meses, una tabla sin particionar es
 
 Los scripts están verificados sintácticamente lote a lote (28 de 29 lotes parsean limpios con `sqlglot`; el restante usa `IF ... BEGIN ... END`, que ese analizador no soporta pero es T-SQL correcto). También está verificado por script que **los 15 nombres de columna de sensor coinciden exactamente** con `src/config.py` y que la vista `vw_TelemetriaEtiquetada` expone las quince. Las 21 ventanas del experto de `02_datos_maestros.sql` coinciden fila a fila con `EXPERT_FAILURE_WINDOWS` de `src/config.py`.
 
-**No se han ejecutado contra una instancia real**: no hay SQL Server instalado en la máquina de desarrollo. Antes de darlos por buenos conviene lanzarlos una vez contra una instancia (vale LocalDB o un contenedor `mcr.microsoft.com/mssql/server`).
+**No se han ejecutado todavía contra una instancia real.** Estado de cada equipo (comprobado el 18/09/2026):
+
+| Equipo | LocalDB | `sqlcmd` | Driver ODBC para Python |
+|---|---|---|---|
+| Portátil de trabajo | sí (`MSSQLLocalDB`) | sí | ODBC Driver 17 |
+| Portátil personal | **no** | **no** | solo el driver `SQL Server` genérico de Windows |
+
+El plan es montar la base primero en el portátil personal, así que ahí hace falta instalar antes (todo gratuito; los instaladores piden permisos de administrador, que en un equipo propio no deberían ser problema):
+
+- **SQL Server Express LocalDB**, desde el instalador de SQL Server Express, opción *Download Media → LocalDB*.
+- **`sqlcmd`**, que viene con las *Command Line Utilities* de SQL Server.
+- **ODBC Driver 17 o 18 for SQL Server**, para `pyodbc`. El driver genérico `SQL Server` que trae Windows es anterior a SQL Server 2008 y devuelve `DATETIME2` —el tipo de todas las marcas temporales del esquema— como texto, no como fecha.
+
+El módulo de ingesta deberá leer el nombre del driver de la configuración, no fijarlo en el código: los dos portátiles pueden acabar con versiones distintas.

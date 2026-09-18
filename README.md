@@ -28,6 +28,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | EDA y caracterización del dataset | **completado** — [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) |
 | Base de datos (SQL Server) | esquema **escrito** — [`sql/`](sql/); pendiente de ejecutar sobre SQL Server LocalDB e ingesta |
 | Variables derivadas (ciclo de trabajo) | **completado** — [`notebooks/02_features.ipynb`](notebooks/02_features.ipynb) |
+| EDA de las 21 ventanas del experto | **completado** — [`notebooks/03_eda_incidencias.ipynb`](notebooks/03_eda_incidencias.ipynb) |
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
 | Isolation Forest (detección de anomalías) | pendiente |
 | SHAP sobre ambos modelos | pendiente |
@@ -43,7 +44,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 |---|---|
 | Volumen | 1.516.948 filas × 15 señales (7 analógicas + 8 digitales) |
 | Rango | 2020-02-01 → 2020-09-01 |
-| Muestreo | 10 s (0,1 Hz) — verificado sobre los timestamps; la ficha de UCI se contradice al respecto |
+| Muestreo | 10 s (0,1 Hz), verificado sobre los timestamps: el CSV publicado está diezmado 10:1 frente al 1 Hz adquirido |
 | Cobertura | ~176 días de datos sobre 213 de calendario (331 huecos de más de un minuto) |
 | Calidad | sin valores nulos; señales digitales binarias limpias |
 | Etiqueta | **no viene en el CSV**: se construye cruzando los partes de mantenimiento (4 incidencias, todas fuga de aire) → 1,97 % de clase positiva. Etiqueta ampliada: 21 ventanas de fallo reportadas por el experto de la operadora entre abril y julio (16 episodios), publicadas en Davari et al., DSAA 2021 |
@@ -62,7 +63,22 @@ Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **
 
 **La etiqueta está incompleta.** Hay al menos cinco días con carga casi permanente, indistinguible de la de las incidencias documentadas, que no aparecen en ningún parte de mantenimiento. Los partes registran las averías que alguien documentó, no todas las que ocurrieron: la precisión medida será una cota inferior de la real.
 
-**Y el informe del experto lo confirma.** Davari et al. (*DSAA 2021*) publican los 21 fallos que registró el experto de la operadora entre abril y julio. De los cinco días sospechosos, los tres que caen en ese periodo (12 abr, 13 may y 20 may) están en su lista. Evaluada contra esa etiqueta, una simple regla de umbral sobre el % de tiempo en carga detecta 14 de 16 episodios, y su precisión pasa de 0,19 a 0,67: la mayoría de sus «falsas alarmas» eran averías reales ([`experiments/03_ventanas_experto.py`](experiments/03_ventanas_experto.py)).
+**Y el informe del experto lo confirma.** Davari et al. (*DSAA 2021*) publican los 21 fallos que registró el experto de la operadora entre abril y julio. De los cinco días sospechosos, los tres que caen en ese periodo (12 abr, 13 may y 20 may) están en su lista. Evaluada contra esa etiqueta, una simple regla de umbral sobre el % de tiempo en carga detecta 15 de 16 episodios, y su precisión pasa de 0,17 a 0,62: más de la mitad de sus «falsas alarmas» eran averías reales ([`experiments/03_ventanas_experto.py`](experiments/03_ventanas_experto.py)).
+
+**Hay dos firmas de avería, no una** ([`notebooks/03_eda_incidencias.ipynb`](notebooks/03_eda_incidencias.ipynb)). En los 13 episodios de abril a junio el aire escapa por la descarga de las torres secadoras (`DV_pressure` alta); en los 3 de julio, la pérdida está aguas abajo (`TP3` cae y salta el presostato de baja). Todos los episodios de entrenamiento son del primer tipo, y la evaluación incluye los del segundo.
+
+## Resultado del modelo supervisado
+
+Entrenado con abril-mayo (10 episodios del experto) y evaluado en junio-julio (6 episodios), con partición temporal y el protocolo por episodio de la operadora ([`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb)):
+
+| Método | Episodios detectados | Falsas alarmas | Precisión |
+|---|---|---|---|
+| **Random Forest (referencia)** | 5/6 | 1 | 0,83 |
+| Regresión logística | 5/6 | 1 | 0,83 |
+| XGBoost | 4/6 | 1 | 0,80 |
+| Regla `pct_carga_60min >= 50` | 6/6 | 5 | 0,55 |
+
+El modelo cambia un episodio de recall por cuatro falsas alarmas menos en dos meses, y la única que da no es falsa: el 8 de junio el compresor sigue en carga continua con la avería UCI #3 aún sin reparar. Las dos averías de UCI del periodo se detectan con 9 y 78 horas de margen sobre la intervención, frente a las 2 que exige la operadora. Lo que se pierde es un episodio de la segunda firma, que el modelo no vio al entrenar.
 
 ## Decisiones metodológicas
 
@@ -83,7 +99,8 @@ TFM_IA/
 │   ├── models/          entrenamiento y evaluación
 │   ├── xai/             explicabilidad (SHAP)
 │   └── rag/             recuperación semántica y generación acotada
-├── notebooks/           análisis y experimentación
+├── notebooks/           01 EDA · 02 variables · 03 incidencias del experto · 04 modelo supervisado
+├── experiments/         pruebas independientes con su veredicto, fuera del pipeline
 ├── sql/                 esquema de SQL Server
 ├── api/                 FastAPI: /predict, /explain, /prescribe
 ├── dashboard/           Streamlit
@@ -100,6 +117,6 @@ pip install -r requirements.txt
 jupyter lab notebooks/01_eda.ipynb
 ```
 
-Requiere Python 3.11. Las dependencias de los módulos aún no abordados (RAG, API, dashboard) están declaradas y comentadas en `requirements.txt`: se descomentan al llegar a cada fase para no arrastrar instalaciones pesadas antes de tiempo.
+Requiere Python 3.11. **Usar siempre este `.venv`**: las versiones de `requirements.txt` están fijadas porque con otras (pandas 3, scikit-learn 1.9) cambian algunas cifras secundarias de los modelos, y un modelo guardado con una versión de scikit-learn no se carga de forma fiable con otra. Las dependencias de los módulos aún no abordados (RAG, API, dashboard) están declaradas y comentadas en `requirements.txt`: se descomentan al llegar a cada fase para no arrastrar instalaciones pesadas antes de tiempo.
 
 El dataset debe estar en `../MetroPT3(AirCompressor).csv` respecto a esta carpeta. Se descarga del [repositorio de UCI](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset).

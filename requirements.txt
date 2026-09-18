@@ -5,17 +5,22 @@
 # Las dependencias se declaran por modulo. Las de los modulos aun no
 # abordados quedan comentadas para no arrastrar instalaciones pesadas
 # (torch, etc.) antes de tiempo: se descomentan al llegar a cada fase.
+#
+# Las versiones van FIJADAS a proposito, y los dos portatiles deben usar
+# este mismo entorno. Con pandas 3.0.5 y scikit-learn 1.9.0 el notebook 04
+# da los mismos resultados por episodio pero cambia probabilidades, PR-AUC y
+# una ablacion de XGBoost; y un modelo guardado con una version de
+# scikit-learn no se carga de forma fiable con otra.
 # ---------------------------------------------------------------------------
 
 # --- Nucleo: datos, EDA y modelado (Modulos 2 y 3) -------------------------
 pandas==2.2.3
 numpy==1.26.4
 matplotlib==3.9.2
-seaborn==0.13.2
 scikit-learn==1.5.2
 xgboost==2.1.3
-imbalanced-learn==0.12.4
 joblib==1.4.2
+pyarrow==18.1.0        # to_parquet: tabla de variables en artifacts/
 
 # --- XAI (Modulo 3) --------------------------------------------------------
 shap==0.46.0
@@ -35,6 +40,7 @@ sqlglot==25.34.0      # verificacion sintactica de los scripts de sql/
 # SQLAlchemy==2.0.36
 
 # --- RAG / PLN (Modulo 4) -------------------------------------------------
+# langchain                      # citado en el anteproyecto; fijar version al instalar
 # sentence-transformers==3.3.1   # arrastra torch (~2.5 GB)
 # chromadb==0.5.23
 # nltk==3.9.1

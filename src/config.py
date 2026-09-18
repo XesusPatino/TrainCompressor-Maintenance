@@ -315,6 +315,11 @@ SAMPLING_SECONDS = 10
 # cada lado: #1 (18 abr) y #2 (29 may) para entrenar, #3 (5-7 jun) y #4
 # (15 jul) para evaluar. El corte respeta el orden temporal y evita la fuga
 # de información de un split aleatorio.
+#
+# Con la etiqueta del experto (EXPERT_FAILURE_WINDOWS) el mismo corte deja
+# 10 episodios para entrenar (abril-mayo, todos de firma A) y 6 para evaluar
+# (junio-julio: 3 de firma A y 3 de firma B). Es la partición que usa el
+# modelo supervisado (src/models/supervised.py).
 SUPERVISED_SPLIT_DATE = "2020-06-01"
 ANOMALY_TRAIN_END = "2020-03-01"
 

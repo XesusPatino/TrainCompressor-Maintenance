@@ -142,12 +142,21 @@ def episode_signature(tabla: pd.DataFrame, episodes: list) -> list:
 
     A: `DV_pressure` alta con el compresor en carga (aire escapando por la
     descarga de las torres). B: `DV_pressure` normal (pérdida aguas abajo).
+
+    Un episodio sin minutos en carga dentro de la tabla se marca como
+    "sin datos" y no como B. Antes caía en B por defecto (`NaN > 0,5` es
+    falso), y eso habría ocultado justo el tipo de error que corrigió
+    `MAX_MIN_PERIODS`: un episodio borrado de la tabla habría seguido
+    contando en el recall de la firma B como si se hubiera evaluado.
     """
     firmas = []
     for a, b in episodes:
         x = tabla[(tabla[TIMESTAMP_COL] >= a) & (tabla[TIMESTAMP_COL] <= b)]
         en_carga = x[x["DV_eletric"] > 0.5]
-        mediana = en_carga["DV_pressure"].median() if len(en_carga) else np.nan
+        if en_carga.empty:
+            firmas.append("sin datos")
+            continue
+        mediana = en_carga["DV_pressure"].median()
         firmas.append("A" if mediana > SIGNATURE_DV_PRESSURE else "B")
     return firmas
 

@@ -101,7 +101,7 @@ Reglas de umbral de la línea base, evaluadas contra ambas etiquetas en abril-ju
 | desviación bidireccional >= 4 | 4/4 · P 0,13 | 13/16 · P 0,43 | 18/21 | 4,18 |
 
 - Cifras tras las dos correcciones de `src/data/features.py`: caídas del bloque digital y tope de historia de las ventanas (`MAX_MIN_PERIODS`), que recupera el episodio del 17 de julio.
-- Con `pct_carga_60min >= 50`, **11 de las 20 "falsas alarmas" frente a UCI eran fallos que el experto sí registró**. La precisión real pasa de 0,19 a 0,67.
+- Con `pct_carga_60min >= 50`, **11 de las 20 "falsas alarmas" frente a UCI eran fallos que el experto sí registró**. La precisión pasa de 0,17 (contra UCI) a 0,62 (contra el experto).
 - Sobre las 21 ventanas, esa regla simple (20/21, F1 ≈ 0,80) supera al SAE del paper (10/21, F1 0,62) y queda por debajo del LSTM-AE de SAC '24 (21/21, F1 0,97). Aplican las cautelas de comparabilidad de arriba.
 - `racha_carga` no detecta **ninguno** de los 8 episodios cortos: necesita 60 minutos seguidos en carga, y la mayoría duran menos.
 - El episodio 16 (17 jul, 60 min) solo lo detecta `pct_carga_60min`, y solo desde la corrección `MAX_MIN_PERIODS`: antes no llegaba a la tabla de variables.

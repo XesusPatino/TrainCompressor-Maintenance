@@ -125,7 +125,11 @@ def main() -> None:
     print(f"{'':4} {'unidireccional':>16} {'bidireccional':>16}  señal dominante")
     for i, (inicio, fin, _) in enumerate(FAILURE_WINDOWS, start=1):
         inicio = pd.Timestamp(inicio)
-        previo = serie.loc[inicio - pd.Timedelta(hours=24):inicio]
+        # Extremo final EXCLUIDO: `.loc[a:b]` incluye `b`, y la hora que
+        # empieza en `inicio` ya es la primera hora de la avería. Con ella
+        # dentro, "las 24 h anteriores" medían en parte la propia avería.
+        previo = serie[(serie.index >= inicio - pd.Timedelta(hours=24))
+                       & (serie.index < inicio)]
         if previo.empty:
             print(f"  #{i}  sin datos previos")
             continue
@@ -196,6 +200,32 @@ def main() -> None:
 
     plt.tight_layout()
     ruta = save_fig(fig, "exp02_desviacion_bidireccional")
+
+    print(f"\n{'=' * 66}")
+    print("CONCLUSIÓN")
+    print("=" * 66)
+    print("""
+Mirar en ambos sentidos SÍ aporta, y justo donde se esperaba.
+
+En las 24 h previas a la incidencia #1 la puntuación unidireccional se
+queda en 2,2 —nada— y la bidireccional llega a 7,2, disparada por
+`std_TP2_60min` anormalmente BAJA: la presión dejó de oscilar porque el
+compresor dejó de ciclar. Un criterio que solo mira hacia arriba es ciego a
+eso por construcción. Con umbral 4, la detección de la #1 pasa de coincidir
+con el inicio de la ventana a adelantarse 14 horas (39 h de margen sobre la
+intervención, frente a 25).
+
+En el resto, la señal previa es la esperada: la #4 anuncia la avería hacia
+arriba (15,8, su rampa de degradación), la #2 apenas (4,7) y la #3 nada
+(1,2): aparece de golpe.
+
+Referencia: el LSTM-Autoencoder de Davari et al. (SAC '24) da su alarma para
+la #1 a las 08:16 del 17 de abril; esta regla, a las 10:00 del mismo día.
+
+Coste: las falsas alarmas suben de 5,3 a 6,3 al mes con umbral 4. Son tasas
+altas porque es una regla de umbral contra la etiqueta de UCI, no un modelo:
+son línea base, no resultado.
+""".strip())
     print(f"\nFigura guardada en {ruta.relative_to(PROJECT_ROOT)}")
 
 
