@@ -7,10 +7,12 @@ aquí, de modo que ningún módulo pueda etiquetar de forma distinta.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from src.config import (
     DATA_CSV,
+    DIGITAL_COLS,
     FAILURE_WINDOWS,
     SAMPLING_SECONDS,
     TIMESTAMP_COL,
@@ -132,6 +134,32 @@ def find_time_gaps(data: pd.DataFrame, threshold_seconds: int = 60) -> pd.DataFr
         }
     )
     return gaps.sort_values("hours", ascending=False).reset_index(drop=True)
+
+
+def mask_digital_dropouts(data: pd.DataFrame) -> pd.DataFrame:
+    """Anula las lecturas digitales de las caídas del bloque de adquisición.
+
+    En 10.226 muestras (0,67 % del registro) las ocho señales digitales leen
+    0 a la vez, en ráfagas de una a cuatro muestras. No es un estado físico:
+    con todas a cero, `COMP` diría que el compresor admite aire y
+    `DV_eletric` que no comprime, y en el 37 % de esos casos el motor está a
+    corriente de carga. Es un corte momentáneo de la adquisición digital
+    (`notebooks/03_eda_incidencias.ipynb`, sección 11).
+
+    Tratarlas como ceros haría creer que el compresor está en vacío. Se
+    marcan como nulas, y las analógicas de esas mismas muestras se conservan,
+    porque sí son válidas.
+
+    Args:
+        data: DataFrame con las columnas digitales.
+
+    Returns:
+        Copia con las digitales a NaN en las muestras de caída.
+    """
+    data = data.copy()
+    caida = (data[DIGITAL_COLS] == 0).all(axis=1)
+    data.loc[caida, DIGITAL_COLS] = np.nan
+    return data
 
 
 def add_segment_id(data: pd.DataFrame, threshold_seconds: int = 60) -> pd.DataFrame:

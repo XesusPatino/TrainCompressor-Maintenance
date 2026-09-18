@@ -96,14 +96,15 @@ Reglas de umbral de la línea base, evaluadas contra ambas etiquetas en abril-ju
 
 | Regla | vs UCI (4) | vs Experto (16 episodios) | vs Experto (21 ventanas) | Falsas/mes (experto) |
 |---|---|---|---|---|
-| `racha_carga >= 60` | 4/4 · P 0,13 | 7/16 · P 0,23 | 11/21 | 5,66 |
-| `pct_carga_60min >= 50` | 4/4 · P 0,19 | **14/16 · P 0,67** | **19/21 · P 0,73** | **1,72** |
-| desviación bidireccional >= 4 | 4/4 · P 0,14 | 13/16 · P 0,45 | 18/21 | 3,93 |
+| `racha_carga >= 60` | 4/4 · P 0,36 | 7/16 · P 0,64 | 11/21 | 0,98 |
+| `pct_carga_60min >= 50` | 4/4 · P 0,17 | **15/16 · P 0,62** | **20/21 · P 0,69** | **2,21** |
+| desviación bidireccional >= 4 | 4/4 · P 0,13 | 13/16 · P 0,43 | 18/21 | 4,18 |
 
-- Con `pct_carga_60min >= 50`, **10 de las 17 "falsas alarmas" frente a UCI eran fallos que el experto sí registró**. La precisión real pasa de 0,19 a 0,67.
-- Sobre las 21 ventanas, esa regla simple (19/21, F1 ≈ 0,81) supera al SAE del paper (10/21, F1 0,62) y queda por debajo del LSTM-AE de SAC '24 (21/21, F1 0,97). Aplican las cautelas de comparabilidad de arriba.
+- Cifras tras las dos correcciones de `src/data/features.py`: caídas del bloque digital y tope de historia de las ventanas (`MAX_MIN_PERIODS`), que recupera el episodio del 17 de julio.
+- Con `pct_carga_60min >= 50`, **11 de las 20 "falsas alarmas" frente a UCI eran fallos que el experto sí registró**. La precisión real pasa de 0,19 a 0,67.
+- Sobre las 21 ventanas, esa regla simple (20/21, F1 ≈ 0,80) supera al SAE del paper (10/21, F1 0,62) y queda por debajo del LSTM-AE de SAC '24 (21/21, F1 0,97). Aplican las cautelas de comparabilidad de arriba.
 - `racha_carga` no detecta **ninguno** de los 8 episodios cortos: necesita 60 minutos seguidos en carga, y la mayoría duran menos.
-- Ningún criterio detecta el episodio 16 (17 jul, 60 min).
+- El episodio 16 (17 jul, 60 min) solo lo detecta `pct_carga_60min`, y solo desde la corrección `MAX_MIN_PERIODS`: antes no llegaba a la tabla de variables.
 - Las reglas detectan entre 0,2 y 1,4 h **después** del inicio de la ventana: es detección temprana, no predicción. En los episodios de 20-60 minutos eso deja poco margen para el requisito de dos horas.
 
 ## Dónde se usa

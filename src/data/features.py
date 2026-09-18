@@ -32,6 +32,7 @@ from src.config import (
     TARGET_COL,
     TIMESTAMP_COL,
 )
+from src.data.loader import mask_digital_dropouts
 
 # Ventanas móviles, en minutos. Cubren tres escalas: la reacción inmediata
 # (15 min), el ciclo de trabajo típico (1 h) y el comportamiento sostenido
@@ -47,6 +48,17 @@ MIN_SAMPLES_PER_MINUTE = 3
 # minutos. Dos minutos de silencio ya rompen la continuidad del ciclo.
 SEGMENT_GAP_SECONDS = 120
 
+# Historia mínima, en minutos, que se exige a cualquier ventana móvil antes de
+# darle valor. Sin este tope, la ventana de 6 h exigía 60 minutos, y un tramo
+# más corto quedaba entero sin esa variable y `dropna()` lo borraba de la
+# tabla. Así desaparecía la avería del 17 de julio (episodio 16 del experto):
+# el tren arranca tras 3 h parado ya averiado, y el tramo dura 48 minutos
+# (`notebooks/04_modelo_supervisado.ipynb`, análisis de errores).
+# 15 minutos bastan para que termine la recarga normal de un arranque, que
+# dura 4 minutos de mediana y 10 en el percentil 90. `None` restaura el
+# comportamiento anterior, solo para reproducir la comparación.
+MAX_MIN_PERIODS = 15
+
 
 def aggregate_to_minute(data: pd.DataFrame,
                         min_samples: int = MIN_SAMPLES_PER_MINUTE) -> pd.DataFrame:
@@ -60,6 +72,14 @@ def aggregate_to_minute(data: pd.DataFrame,
     Rellenar un hueco de horas con valores interpolados fabricaría datos que
     nunca existieron, y el modelo aprendería de ellos.
 
+    Antes de promediar se anulan las caídas del bloque digital
+    (`mask_digital_dropouts`). Sin esa corrección, 80 minutos con caídas
+    salían «en vacío» en mitad de periodos de carga continua. A `pct_carga`,
+    que promedia, apenas le afecta; a `racha_carga`, que se reinicia con un
+    solo minuto en vacío, mucho: partía rachas largas en varias, y la regla
+    `racha_carga >= 60` daba 32 alarmas en abril-julio donde hay 13 (el
+    bloque del 22-25 de junio salía troceado en 16).
+
     Args:
         data: telemetría cruda, con `timestamp` y las 15 señales.
         min_samples: muestras mínimas para dar el minuto por válido.
@@ -68,16 +88,23 @@ def aggregate_to_minute(data: pd.DataFrame,
         DataFrame en rejilla de minuto con las señales agregadas,
         `n_muestras` y, si venía etiquetado, `failure`.
     """
-    frame = data.set_index(TIMESTAMP_COL)
+    # Las caídas momentáneas del bloque digital se anulan antes de promediar:
+    # contarlas como ceros haría creer que el compresor está en vacío.
+    frame = mask_digital_dropouts(data).set_index(TIMESTAMP_COL)
 
     agregado = frame[SENSOR_COLS].resample("1min").mean()
     agregado["n_muestras"] = frame[SENSOR_COLS[0]].resample("1min").count()
+    digitales_validas = frame[DIGITAL_COLS[0]].resample("1min").count()
 
     if TARGET_COL in frame.columns:
         # El minuto se marca como fallo si cualquier muestra lo estaba.
         agregado[TARGET_COL] = frame[TARGET_COL].resample("1min").max()
 
-    agregado = agregado[agregado["n_muestras"] >= min_samples].copy()
+    # El umbral de cobertura se exige a analógicas y digitales por separado:
+    # un minuto con las digitales caídas no permite saber si hubo carga.
+    agregado = agregado[
+        (agregado["n_muestras"] >= min_samples) & (digitales_validas >= min_samples)
+    ].copy()
 
     if TARGET_COL in agregado.columns:
         agregado[TARGET_COL] = agregado[TARGET_COL].astype(int)
@@ -122,6 +149,8 @@ def _rolling(data: pd.DataFrame, column: str, window: int, func: str) -> pd.Seri
         Serie alineada con el índice de `data`.
     """
     min_periods = max(5, window // 6)
+    if MAX_MIN_PERIODS is not None:
+        min_periods = min(min_periods, MAX_MIN_PERIODS)
     resultado = (
         data.groupby("segment_id")[column]
         .rolling(window, min_periods=min_periods)
@@ -385,4 +414,10 @@ def feature_columns(data: pd.DataFrame) -> list:
         "en_carga",
         "inicio_ciclo",
     }
-    return [c for c in data.columns if c not in excluidas]
+    # Cualquier columna de etiqueta (`failure`, `failure_uci`...) queda fuera
+    # por nombre: añadir una etiqueta nueva a la tabla no debe poder colarla
+    # como variable de entrada, que sería fuga de información directa.
+    return [
+        c for c in data.columns
+        if c not in excluidas and not c.startswith("failure")
+    ]

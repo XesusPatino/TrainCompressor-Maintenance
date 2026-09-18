@@ -245,6 +245,23 @@ EXPERT_FAILURE_WINDOWS = [
 EXPERT_COVERAGE = ("2020-04-01", "2020-08-01")
 
 # ---------------------------------------------------------------------------
+# Zonas grises: carga anómala que ninguna fuente etiqueta
+# ---------------------------------------------------------------------------
+# Periodos con el compresor en carga casi permanente, dentro del periodo que
+# cubre el informe del experto, pero sin ventana en ninguna fuente
+# (experiments/03_ventanas_experto.py y notebooks/03_eda_incidencias.ipynb).
+# No hay base para etiquetarlos como avería, pero tampoco para darlos por
+# operación normal. Por eso:
+#   - Se EXCLUYEN del entrenamiento: enseñar al modelo que horas de carga
+#     continua son "normales" sería entrenar con una etiqueta dudosa.
+#   - En la evaluación, una alarma sobre ellos se cuenta aparte: ni acierto
+#     ni falsa alarma segura. Se reportan las dos lecturas.
+UNLABELED_ANOMALIES = [
+    ("2020-04-20 05:51", "2020-04-21 01:16", "carga continua tras la intervención de UCI #1"),
+    ("2020-06-22 15:40", "2020-06-25 05:34", "carga casi permanente sin firma A ni B"),
+]
+
+# ---------------------------------------------------------------------------
 # Referencia operativa
 # ---------------------------------------------------------------------------
 # Momento en que se intervino el equipo tras cada incidencia, en el mismo
@@ -266,6 +283,15 @@ MAINTENANCE_TIMES = [
 # antes de que el tren quede fuera de servicio, para poder retirarlo de la
 # vía con seguridad (Veloso et al., Scientific Data 9:764, 2022).
 REQUIRED_LEAD_HOURS = 2
+
+# Política de alarma: cómo se convierte una predicción minuto a minuto en
+# episodios de alarma (`mask_to_episodes` en src/models/evaluation.py).
+# Huecos más cortos que el primero no rompen una alarma; alarmas más cortas
+# que el segundo se descartan como ruido. Es la misma que usa la línea base
+# de reglas, para que la comparación sea justa, y debe declararse junto a
+# cualquier resultado.
+ALARM_MERGE_GAP_MINUTES = 60
+ALARM_MIN_DURATION_MINUTES = 15
 
 # ---------------------------------------------------------------------------
 # Muestreo

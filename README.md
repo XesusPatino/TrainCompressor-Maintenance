@@ -19,16 +19,16 @@ Tres capas encadenadas:
 | Explicativa | atribuye la predicción a señales concretas | SHAP |
 | Prescriptiva | redacta la recomendación de mantenimiento | RAG (embeddings + LLM acotado) |
 
-Todo ello expuesto por una API REST y consumido desde un dashboard, con las predicciones persistidas en SQL Server (Azure SQL Database) para trazabilidad y auditoría.
+Todo ello expuesto por una API REST y consumido desde un dashboard, con las predicciones persistidas en SQL Server (LocalDB en desarrollo) para trazabilidad y auditoría.
 
 ## Estado del proyecto
 
 | Módulo | Estado |
 |---|---|
 | EDA y caracterización del dataset | **completado** — [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) |
-| Base de datos (SQL Server) | esquema **escrito** — [`sql/`](sql/); pendiente de ejecutar sobre Azure SQL e ingesta |
+| Base de datos (SQL Server) | esquema **escrito** — [`sql/`](sql/); pendiente de ejecutar sobre SQL Server LocalDB e ingesta |
 | Variables derivadas (ciclo de trabajo) | **completado** — [`notebooks/02_features.ipynb`](notebooks/02_features.ipynb) |
-| Modelo supervisado binario (comparativa de algoritmos) | pendiente |
+| Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
 | Isolation Forest (detección de anomalías) | pendiente |
 | SHAP sobre ambos modelos | pendiente |
 | Asistente RAG prescriptivo | pendiente |

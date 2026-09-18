@@ -10,10 +10,11 @@ Modelo de datos del sistema. Persiste la telemetría del compresor, los partes d
 | `02_datos_maestros.sql` | Equipo monitorizado y las 4 incidencias documentadas |
 | `03_vistas.sql` | Vistas de consumo para modelado, dashboard y análisis |
 
-Orden de ejecución: 01 → 02 → 03. Los tres son reejecutables.
+Motor: **SQL Server LocalDB** (coste cero, sin permisos de administrador). La base se crea una vez con el primer comando; después, orden de ejecución 01 → 02 → 03. Los tres son reejecutables.
 
 ```bash
-sqlcmd -S localhost -d TFM_MetroPT -i sql/01_schema.sql -i sql/02_datos_maestros.sql -i sql/03_vistas.sql
+sqlcmd -S "(localdb)\MSSQLLocalDB" -Q "CREATE DATABASE TFM_MetroPT"
+sqlcmd -S "(localdb)\MSSQLLocalDB" -d TFM_MetroPT -i sql/01_schema.sql -i sql/02_datos_maestros.sql -i sql/03_vistas.sql
 ```
 
 La telemetría (1,5 millones de filas) no se carga desde SQL: se ingiere por lotes desde Python, junto con el módulo de API.
