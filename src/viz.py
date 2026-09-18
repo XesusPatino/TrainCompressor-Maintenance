@@ -123,11 +123,13 @@ def shade_failures(ax, windows, label: bool = False, alpha: float = 0.13) -> Non
 
     Args:
         ax: eje de matplotlib con el tiempo en las abscisas.
-        windows: iterable de tuplas (inicio, fin, tipo).
+        windows: iterable de tuplas cuyos dos primeros campos son (inicio,
+            fin); sirve tanto para `FAILURE_WINDOWS` como para
+            `EXPERT_FAILURE_WINDOWS`.
         label: si True, añade una entrada a la leyenda.
         alpha: opacidad del sombreado.
     """
-    for i, (start, end, _) in enumerate(windows):
+    for i, (start, end, *_) in enumerate(windows):
         ax.axvspan(
             pd.Timestamp(start),
             pd.Timestamp(end),

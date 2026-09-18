@@ -9,6 +9,11 @@ __pycache__/
 *.csv
 *.parquet
 
+# --- Papers con copyright -----------------------------------------------
+# Descargados con licencia institucional: se guardan en local para
+# consultarlos, pero no se publican. Su resumen (.md) sí se versiona.
+docs/papers/*.pdf
+
 # --- Artefactos generados ------------------------------------------------
 # Modelos, figuras e informes se regeneran ejecutando el codigo.
 artifacts/

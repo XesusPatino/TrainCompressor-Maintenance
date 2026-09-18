@@ -46,7 +46,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Muestreo | 10 s (0,1 Hz) — verificado sobre los timestamps; la ficha de UCI se contradice al respecto |
 | Cobertura | ~176 días de datos sobre 213 de calendario (331 huecos de más de un minuto) |
 | Calidad | sin valores nulos; señales digitales binarias limpias |
-| Etiqueta | **no viene en el CSV**: se construye cruzando los partes de mantenimiento (4 incidencias, todas fuga de aire) → 1,97 % de clase positiva |
+| Etiqueta | **no viene en el CSV**: se construye cruzando los partes de mantenimiento (4 incidencias, todas fuga de aire) → 1,97 % de clase positiva. Etiqueta ampliada: 21 ventanas de fallo reportadas por el experto de la operadora entre abril y julio (16 episodios), publicadas en Davari et al., DSAA 2021 |
 
 El CSV pesa 218 MB y **no está versionado**: vive en la carpeta padre (`10_TFM/`). `src/config.py` resuelve la ruta, así que no hace falta tocar código para reubicarlo.
 
@@ -62,11 +62,13 @@ Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **
 
 **La etiqueta está incompleta.** Hay al menos cinco días con carga casi permanente, indistinguible de la de las incidencias documentadas, que no aparecen en ningún parte de mantenimiento. Los partes registran las averías que alguien documentó, no todas las que ocurrieron: la precisión medida será una cota inferior de la real.
 
+**Y el informe del experto lo confirma.** Davari et al. (*DSAA 2021*) publican los 21 fallos que registró el experto de la operadora entre abril y julio. De los cinco días sospechosos, los tres que caen en ese periodo (12 abr, 13 may y 20 may) están en su lista. Evaluada contra esa etiqueta, una simple regla de umbral sobre el % de tiempo en carga detecta 14 de 16 episodios, y su precisión pasa de 0,19 a 0,67: la mayoría de sus «falsas alarmas» eran averías reales ([`experiments/03_ventanas_experto.py`](experiments/03_ventanas_experto.py)).
+
 ## Decisiones metodológicas
 
 - **Split temporal, nunca aleatorio.** Con una muestra cada 10 s, un split aleatorio deja instantes contiguos de la misma incidencia a ambos lados del corte: el modelo memoriza vecinos temporales en lugar de aprender el fallo, y las métricas se disparan a valores irreales.
-- **Nunca *accuracy* como métrica principal.** Con un 1,97 % de positivos, predecir siempre "normal" acierta el 98 % sin detectar una sola fuga. Se evalúa con ROC-AUC, F1 por clase y matriz de confusión.
-- **Clasificación binaria.** Solo hay un modo de fallo documentado.
+- **Nunca *accuracy* como métrica principal.** Con un 1,97 % de positivos, predecir siempre "normal" acierta el 98 % sin detectar una sola fuga. Y el ROC-AUC por muestra se satura por encima de 0,98 con casi cualquier variable, así que tampoco discrimina. **La métrica principal es la evaluación por episodio** que fijó la operadora: ¿se detectó la avería?, ¿cuántas falsas alarmas al mes?, ¿con cuánto margen antes de la intervención?
+- **Clasificación binaria.** Solo hay un modo de fallo documentado. El informe del experto amplía las ventanas pero no desglosa el tipo de fallo, así que el planteamiento sigue siendo fallo / normal.
 - **Features derivadas por tramo continuo**, respetando los huecos del registro.
 - **El LLM del módulo RAG es intercambiable** (OpenAI / Ollama local) y se limita a redactar lo ya recuperado de la base de conocimiento: no inventa recomendaciones. En mantenimiento industrial, una alucinación no es un error inocuo.
 
@@ -86,7 +88,7 @@ TFM_IA/
 ├── api/                 FastAPI: /predict, /explain, /prescribe
 ├── dashboard/           Streamlit
 ├── artifacts/           modelos y figuras generados (no versionado)
-└── docs/                documentación del dataset, anteproyecto y plantillas
+└── docs/                documentación del dataset, anteproyecto, plantillas y fichas de papers
 ```
 
 ## Puesta en marcha

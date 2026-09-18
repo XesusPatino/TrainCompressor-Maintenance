@@ -35,26 +35,69 @@ def load_data(path=None) -> pd.DataFrame:
     return data.sort_values(TIMESTAMP_COL).reset_index(drop=True)
 
 
-def label_failures(data: pd.DataFrame) -> pd.DataFrame:
+def label_failures(data: pd.DataFrame, windows=None) -> pd.DataFrame:
     """Añade las columnas `failure` (0/1) y `failure_type`.
 
     El dataset no incluye variable objetivo: se construye marcando las filas
-    que caen dentro de las ventanas de mantenimiento documentadas.
+    que caen dentro de las ventanas de fallo.
 
     Args:
         data: DataFrame con columna `timestamp`.
+        windows: ventanas a usar como etiqueta, tuplas cuyos tres primeros
+            campos son (inicio, fin, tipo). Por defecto, las cuatro de UCI
+            (`FAILURE_WINDOWS`). Para las 21 del experto de la operadora,
+            pasar `EXPERT_FAILURE_WINDOWS`.
 
     Returns:
         Copia del DataFrame con las dos columnas nuevas.
     """
+    if windows is None:
+        windows = FAILURE_WINDOWS
+
     data = data.copy()
     data["failure"] = 0
     data["failure_type"] = "normal"
-    for start, end, failure_type in FAILURE_WINDOWS:
+    for start, end, failure_type, *_ in windows:
         mask = (data[TIMESTAMP_COL] >= start) & (data[TIMESTAMP_COL] <= end)
         data.loc[mask, "failure"] = 1
         data.loc[mask, "failure_type"] = failure_type
     return data
+
+
+def merge_contiguous_windows(windows, max_gap_minutes: int = 1) -> list:
+    """Funde las ventanas de fallo consecutivas en episodios.
+
+    El informe del experto parte en varias filas una misma avería cuando
+    cruza la medianoche: #16 acaba el 5 de junio a las 23:59 y #17 empieza el
+    6 a las 00:00. Evaluar por episodio con las ventanas sin fundir contaría
+    tres aciertos donde solo hubo una avería, e inflaría el recall.
+
+    Args:
+        windows: tuplas (inicio, fin, ...) ordenadas o no.
+        max_gap_minutes: separación máxima entre el fin de una ventana y el
+            inicio de la siguiente para considerarlas la misma. Con 1 minuto
+            solo se unen los cortes de medianoche (23:59 → 00:00).
+
+    Returns:
+        Lista de tuplas (inicio, fin, n_ventanas) como Timestamp, ordenada.
+    """
+    ordenadas = sorted(
+        (pd.Timestamp(w[0]), pd.Timestamp(w[1])) for w in windows
+    )
+    hueco = pd.Timedelta(minutes=max_gap_minutes)
+
+    episodios = []
+    inicio, fin = ordenadas[0]
+    n = 1
+    for sig_inicio, sig_fin in ordenadas[1:]:
+        if sig_inicio - fin <= hueco:
+            fin = max(fin, sig_fin)
+            n += 1
+        else:
+            episodios.append((inicio, fin, n))
+            inicio, fin, n = sig_inicio, sig_fin, 1
+    episodios.append((inicio, fin, n))
+    return episodios
 
 
 def find_time_gaps(data: pd.DataFrame, threshold_seconds: int = 60) -> pd.DataFrame:

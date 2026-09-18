@@ -192,6 +192,59 @@ FAILURE_WINDOWS = [
 ]
 
 # ---------------------------------------------------------------------------
+# Ventanas de fallo reportadas por el experto de la operadora
+# ---------------------------------------------------------------------------
+# Davari et al., DSAA 2021, Tabla II (DOI 10.1109/DSAA53316.2021.9564181).
+# Resumen del paper en docs/papers/davari2021_dsaa.md.
+#
+# Son los 21 fallos de la APU que un experto de Metro do Porto reportó entre
+# abril y julio de 2020. Las cuatro ventanas de UCI son un subconjunto: UCI
+# publicó solo las que escalaron a parte de mantenimiento.
+#
+# Tres advertencias antes de usarlas como etiqueta:
+#   - El tipo de fallo NO viene desglosado. El paper habla de "fallos de la
+#     APU" y reconoce que no todos son fugas de aire, de ahí "apu_failure".
+#   - Varias ventanas son la misma avería partida a medianoche (#2-#3,
+#     #9-#10, #12-#13, #16-#18). Para evaluar por episodio hay que fundirlas
+#     con `merge_contiguous_windows()`: quedan 16 episodios independientes.
+#   - Solo cubren abril-julio. En febrero, marzo y agosto la etiqueta sigue
+#     siendo incompleta.
+#
+# Por eso NO sustituyen a FAILURE_WINDOWS como etiqueta por defecto: se usan
+# de forma explícita (`label_failures(data, EXPERT_FAILURE_WINDOWS)`) y la
+# decisión de con cuál entrenar se toma en el módulo de modelado.
+#
+# Formato: (inicio, fin, tipo, severidad). La tabla original usa fechas
+# M/D/AAAA; aquí están ya en ISO.
+EXPERT_FAILURE_WINDOWS = [
+    ("2020-04-12 11:50", "2020-04-12 23:30", "apu_failure", "alta"),    # 1
+    ("2020-04-18 00:00", "2020-04-18 23:59", "apu_failure", "alta"),    # 2  = UCI #1
+    ("2020-04-19 00:00", "2020-04-19 01:30", "apu_failure", "alta"),    # 3  = UCI #1
+    ("2020-04-29 03:20", "2020-04-29 04:00", "apu_failure", "alta"),    # 4
+    ("2020-04-29 22:00", "2020-04-29 22:20", "apu_failure", "alta"),    # 5
+    ("2020-05-13 14:00", "2020-05-13 23:59", "apu_failure", "alta"),    # 6
+    ("2020-05-18 05:00", "2020-05-18 05:30", "apu_failure", "alta"),    # 7
+    ("2020-05-19 10:10", "2020-05-19 11:00", "apu_failure", "alta"),    # 8
+    ("2020-05-19 22:10", "2020-05-19 23:59", "apu_failure", "alta"),    # 9
+    ("2020-05-20 00:00", "2020-05-20 20:00", "apu_failure", "alta"),    # 10
+    ("2020-05-23 09:50", "2020-05-23 10:10", "apu_failure", "alta"),    # 11
+    ("2020-05-29 23:30", "2020-05-29 23:59", "apu_failure", "alta"),    # 12 = UCI #2
+    ("2020-05-30 00:00", "2020-05-30 06:00", "apu_failure", "alta"),    # 13 = UCI #2
+    ("2020-06-01 15:00", "2020-06-01 15:40", "apu_failure", "alta"),    # 14
+    ("2020-06-03 10:00", "2020-06-03 11:00", "apu_failure", "alta"),    # 15
+    ("2020-06-05 10:00", "2020-06-05 23:59", "apu_failure", "alta"),    # 16 = UCI #3
+    ("2020-06-06 00:00", "2020-06-06 23:59", "apu_failure", "alta"),    # 17 = UCI #3
+    ("2020-06-07 00:00", "2020-06-07 14:30", "apu_failure", "alta"),    # 18 = UCI #3
+    ("2020-07-08 17:30", "2020-07-08 19:00", "apu_failure", "alta"),    # 19
+    ("2020-07-15 14:30", "2020-07-15 19:00", "apu_failure", "media"),   # 20 = UCI #4
+    ("2020-07-17 04:30", "2020-07-17 05:30", "apu_failure", "alta"),    # 21
+]
+
+# Periodo que cubre el informe del experto. Fuera de él, una alarma sin
+# ventana asociada no puede darse por falsa: simplemente no hay referencia.
+EXPERT_COVERAGE = ("2020-04-01", "2020-08-01")
+
+# ---------------------------------------------------------------------------
 # Referencia operativa
 # ---------------------------------------------------------------------------
 # Momento en que se intervino el equipo tras cada incidencia, en el mismo

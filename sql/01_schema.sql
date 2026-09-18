@@ -182,7 +182,11 @@ CREATE TABLE dbo.Historico_Incidencias
         REFERENCES dbo.Equipos (equipo_id),
     CONSTRAINT CK_Incidencias_fechas   CHECK (fecha_fin > fecha_inicio),
     CONSTRAINT CK_Incidencias_severidad CHECK (severidad IN (N'baja', N'media', N'alta')),
+    -- informe_experto: los 21 fallos de la APU que reportó el experto de la
+    -- operadora (Davari et al., DSAA 2021, Tabla II). Van en origen propio
+    -- porque son una etiqueta distinta de la de UCI, no una ampliación suya.
     CONSTRAINT CK_Incidencias_origen   CHECK (origen IN (N'parte_mantenimiento',
+                                                         N'informe_experto',
                                                          N'confirmacion_operario',
                                                          N'analisis_eda'))
 );

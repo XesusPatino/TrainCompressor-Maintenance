@@ -96,6 +96,8 @@ erDiagram
 
 **Las incidencias llevan `origen` y `confirmada`.** El EDA detectó episodios de carga casi permanente sin parte de mantenimiento asociado, así que la etiqueta documentada es incompleta. Esos episodios se registran con `confirmada = 0` para dejar constancia, pero quedan fuera del entrenamiento: `vw_TelemetriaEtiquetada` filtra por `confirmada = 1`. Su utilidad llega en el análisis de errores, donde permiten distinguir un falso positivo genuino de una avería que nadie documentó.
 
+**Dos etiquetas, en dos columnas.** Además de los cuatro partes de UCI, la tabla carga los 21 fallos que reportó el experto de la operadora (Davari et al., DSAA 2021; ver `docs/papers/davari2021_dsaa.md`), con `origen = 'informe_experto'`. No se mezclan: `vw_TelemetriaEtiquetada` expone `failure` (partes de UCI y confirmaciones del operario) y `failure_expert` (informe del experto) por separado, y el modelo elige con cuál entrenar. La vista usa `OUTER APPLY` / `EXISTS` en lugar de `LEFT JOIN` porque ambas fuentes se solapan en cuatro averías, y un `LEFT JOIN` duplicaría esas filas de telemetría sin avisar.
+
 **Las explicaciones SHAP van en tabla hija, no en una columna JSON.** El dashboard necesita agregar por señal — «qué sensor explica más alertas este mes» — y con JSON habría que abrir documento por documento.
 
 **La tabla `Modelos` no es opcional.** Una predicción guardada sin saber qué modelo, con qué datos y con qué corte temporal se entrenó no es trazable, y una recomendación de mantenimiento que no se puede reconstruir no sirve para nada. Por eso `split_tipo` y `split_fecha_corte` son columnas propias y no un campo suelto dentro del JSON de métricas: son la decisión metodológica central del proyecto.
@@ -108,6 +110,6 @@ Con 1,5 millones de filas por equipo y siete meses, una tabla sin particionar es
 
 ## Estado de validación
 
-Los scripts están verificados sintácticamente lote a lote (27 de 28 lotes parsean limpios con `sqlglot`; el restante usa `IF ... BEGIN ... END`, que ese analizador no soporta pero es T-SQL correcto). También está verificado por script que **los 15 nombres de columna de sensor coinciden exactamente** con `src/config.py` y que la vista `vw_TelemetriaEtiquetada` expone las quince.
+Los scripts están verificados sintácticamente lote a lote (28 de 29 lotes parsean limpios con `sqlglot`; el restante usa `IF ... BEGIN ... END`, que ese analizador no soporta pero es T-SQL correcto). También está verificado por script que **los 15 nombres de columna de sensor coinciden exactamente** con `src/config.py` y que la vista `vw_TelemetriaEtiquetada` expone las quince. Las 21 ventanas del experto de `02_datos_maestros.sql` coinciden fila a fila con `EXPERT_FAILURE_WINDOWS` de `src/config.py`.
 
 **No se han ejecutado contra una instancia real**: no hay SQL Server instalado en la máquina de desarrollo. Antes de darlos por buenos conviene lanzarlos una vez contra una instancia (vale LocalDB o un contenedor `mcr.microsoft.com/mssql/server`).

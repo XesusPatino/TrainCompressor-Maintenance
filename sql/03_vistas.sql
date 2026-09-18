@@ -29,6 +29,18 @@ GO
    episodios sospechosos detectados en el EDA quedan fuera de la etiqueta a
    propósito — no están verificados, y entrenar con ellos sería dar por
    cierto lo que solo es un indicio.
+
+   Expone dos etiquetas, en columnas separadas:
+     failure          partes de mantenimiento de UCI y confirmaciones del
+                      operario. Es la etiqueta por defecto del proyecto.
+     failure_expert   las 21 ventanas del informe del experto (DSAA 2021).
+                      Más completa, pero sin tipo de fallo desglosado.
+   El modelo elige con cuál entrenar; la vista no decide por él.
+
+   Se resuelve con OUTER APPLY / EXISTS y no con LEFT JOIN a propósito: las
+   ventanas del experto se solapan con los partes de UCI, y un LEFT JOIN
+   devolvería la misma fila de telemetría dos veces. Duplicar muestras de
+   fallo inflaría la clase positiva sin que nada avisara del error.
    --------------------------------------------------------------------------- */
 CREATE VIEW dbo.vw_TelemetriaEtiquetada
 AS
@@ -39,13 +51,26 @@ SELECT
     t.Motor_current, t.Oil_temperature,
     t.COMP, t.DV_eletric, t.Towers, t.MPG,
     t.LPS, t.Pressure_switch, t.Oil_level, t.Caudal_impulses,
-    CAST(CASE WHEN i.incidencia_id IS NULL THEN 0 ELSE 1 END AS BIT) AS failure,
-    ISNULL(i.tipo_fallo, N'normal') AS failure_type
+    CAST(CASE WHEN doc.tipo_fallo IS NULL THEN 0 ELSE 1 END AS BIT) AS failure,
+    ISNULL(doc.tipo_fallo, N'normal') AS failure_type,
+    CAST(CASE WHEN EXISTS (
+             SELECT 1
+             FROM dbo.Historico_Incidencias AS x
+             WHERE x.equipo_id  = t.equipo_id
+               AND x.origen     = N'informe_experto'
+               AND x.confirmada = 1
+               AND t.fecha_hora BETWEEN x.fecha_inicio AND x.fecha_fin
+         ) THEN 1 ELSE 0 END AS BIT) AS failure_expert
 FROM dbo.Telemetria_MES AS t
-LEFT JOIN dbo.Historico_Incidencias AS i
-       ON i.equipo_id    = t.equipo_id
-      AND i.confirmada   = 1
-      AND t.fecha_hora BETWEEN i.fecha_inicio AND i.fecha_fin;
+OUTER APPLY (
+    SELECT TOP (1) i.tipo_fallo
+    FROM dbo.Historico_Incidencias AS i
+    WHERE i.equipo_id  = t.equipo_id
+      AND i.confirmada = 1
+      AND i.origen    <> N'informe_experto'
+      AND t.fecha_hora BETWEEN i.fecha_inicio AND i.fecha_fin
+    ORDER BY i.incidencia_id
+) AS doc;
 GO
 
 
