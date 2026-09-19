@@ -27,7 +27,6 @@ from src.config import (
     ANALOG_COLS,
     DIGITAL_COLS,
     FAILURE_WINDOWS,
-    SAMPLING_SECONDS,
     SENSOR_COLS,
     TARGET_COL,
     TIMESTAMP_COL,
@@ -260,6 +259,30 @@ def add_pressure_dynamics(data: pd.DataFrame,
             data, "Motor_current", window, "mean"
         )
 
+    return data
+
+
+def add_window_means(data: pd.DataFrame, columns, window: int = 60) -> pd.DataFrame:
+    """Media móvil de cada señal sobre la ventana, hacia atrás y por tramo.
+
+    Describe el nivel de una señal en el último periodo en lugar de en el
+    instante. Lo necesita el detector de anomalías (`src/models/anomaly.py`):
+    las señales instantáneas son multimodales —compresor parado, en vacío o
+    en carga—, y un detector entrenado con ellas confunde el estado
+    minoritario (la carga) con una anomalía. La media de la última hora
+    mezcla los tres estados como lo hace la operación normal.
+
+    Args:
+        data: DataFrame en rejilla de minuto con `segment_id`.
+        columns: señales a promediar.
+        window: tamaño de la ventana en minutos.
+
+    Returns:
+        Copia con una columna `media_<señal>_<window>min` por señal.
+    """
+    data = data.copy()
+    for col in columns:
+        data[f"media_{col}_{window}min"] = _rolling(data, col, window, "mean")
     return data
 
 

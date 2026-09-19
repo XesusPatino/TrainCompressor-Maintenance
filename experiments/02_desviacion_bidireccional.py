@@ -120,7 +120,7 @@ def main() -> None:
     print(f"Horas evaluadas: {len(serie):,}")
 
     # --- 1. Qué ocurre en las horas previas a cada incidencia --------------
-    print(f"\n1. Puntuación máxima en las 24 h ANTERIORES a cada incidencia")
+    print("\n1. Puntuación máxima en las 24 h ANTERIORES a cada incidencia")
     print("-" * 66)
     print(f"{'':4} {'unidireccional':>16} {'bidireccional':>16}  señal dominante")
     for i, (inicio, fin, _) in enumerate(FAILURE_WINDOWS, start=1):
@@ -138,7 +138,7 @@ def main() -> None:
               f"{previo['score_bidir'].max():16.1f}  {dominante}")
 
     # --- 2. Detección por episodio, ambos criterios ------------------------
-    print(f"\n2. Detección por episodio (protocolo de la operadora)")
+    print("\n2. Detección por episodio (protocolo de la operadora)")
     print("-" * 66)
 
     resultados = []
@@ -166,7 +166,7 @@ def main() -> None:
     print(pd.DataFrame(resultados).to_string(index=False))
 
     # --- 3. Margen de aviso con el mejor umbral de cada criterio -----------
-    print(f"\n3. Margen de aviso, umbral 4")
+    print("\n3. Margen de aviso, umbral 4")
     print("-" * 66)
     for criterio, etiqueta in [("score_arriba", "unidireccional"),
                                ("score_bidir", "bidireccional")]:

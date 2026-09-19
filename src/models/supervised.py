@@ -25,9 +25,6 @@ secundarias: están saturadas (ver `02_features.ipynb`).
 
 from __future__ import annotations
 
-from datetime import datetime
-
-import joblib
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
@@ -43,7 +40,6 @@ from src.config import (
     EXPERT_COVERAGE,
     EXPERT_FAILURE_WINDOWS,
     FAILURE_WINDOWS,
-    MODELS_DIR,
     RANDOM_SEED,
     SUPERVISED_SPLIT_DATE,
     TARGET_COL,
@@ -52,6 +48,7 @@ from src.config import (
 )
 from src.data.features import build_feature_table, feature_columns
 from src.data.loader import label_failures, load_data, merge_contiguous_windows
+from src.models import registry
 from src.models.evaluation import evaluate_episodes, mask_to_episodes
 
 # Etiqueta de UCI, guardada junto a la del experto para evaluar contra ambas.
@@ -440,36 +437,22 @@ def save_model(model, nombre: str, algoritmo: str, threshold: float,
     """Guarda el modelo con los metadatos de la tabla `Modelos` del esquema SQL.
 
     Un modelo sin su umbral, su lista de variables, su corte temporal y su
-    etiqueta no es reproducible. Todo viaja en el mismo fichero.
+    etiqueta no es reproducible. Todo viaja en el mismo fichero, con el
+    formato común de `src/models/registry.py`.
 
     Returns:
         Ruta del `.joblib` generado.
     """
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    slug = algoritmo.lower().replace(" ", "_")
-    ruta = MODELS_DIR / f"supervisado_{slug}_v{version}.joblib"
-    joblib.dump(
-        {
-            "modelo": model,
-            "umbral": threshold,
-            "variables": features,
-            "metadatos": {
-                "nombre": nombre,
-                "version": version,
-                "tipo_modelo": "supervisado",
-                "algoritmo": algoritmo,
-                "fecha_entrenamiento": datetime.now().isoformat(timespec="seconds"),
-                "split_tipo": "temporal",
-                "split_fecha_corte": SUPERVISED_SPLIT_DATE,
-                "etiqueta": "informe_experto (DSAA 2021)",
-                "periodo_entrenamiento": [EXPERT_COVERAGE[0], SUPERVISED_SPLIT_DATE],
-                "politica_alarma": {
-                    "merge_gap_minutes": ALARM_MERGE_GAP_MINUTES,
-                    "min_duration_minutes": ALARM_MIN_DURATION_MINUTES,
-                },
-                "metricas": metricas,
-            },
-        },
-        ruta,
+    return registry.save_model(
+        model,
+        nombre=nombre,
+        tipo_modelo="supervisado",
+        algoritmo=algoritmo,
+        threshold=threshold,
+        features=features,
+        metricas=metricas,
+        split_fecha_corte=SUPERVISED_SPLIT_DATE,
+        etiqueta="informe_experto (DSAA 2021)",
+        periodo_entrenamiento=[EXPERT_COVERAGE[0], SUPERVISED_SPLIT_DATE],
+        version=version,
     )
-    return ruta

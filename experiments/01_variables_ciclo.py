@@ -25,7 +25,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
@@ -98,7 +97,7 @@ def main() -> None:
     y = tabla[TARGET_COL].values
 
     # --- 1. Cobertura: ¿está definida la variable cuando hace falta? -------
-    print(f"\n1. Cobertura de las variables de ciclo cerrado")
+    print("\n1. Cobertura de las variables de ciclo cerrado")
     print("-" * 62)
     fallo = tabla[tabla[TARGET_COL] == 1]
     print(f"  Minutos de fuga sin ciclo cerrado previo: "
@@ -113,14 +112,14 @@ def main() -> None:
               f"racha de carga máxima: {v['racha_carga'].max():6.0f} min")
 
     # --- 2. Comportamiento normal frente a fuga ----------------------------
-    print(f"\n2. Mediana del último ciclo cerrado (minutos)")
+    print("\n2. Mediana del último ciclo cerrado (minutos)")
     print("-" * 62)
     resumen = tabla.groupby(TARGET_COL)[NUEVAS + ["racha_carga"]].median()
     resumen.index = ["Operación normal", "Ventana de fuga"]
     print(resumen.round(1).to_string())
 
     # --- 3. Poder discriminante --------------------------------------------
-    print(f"\n3. AUC univariante (sobre las filas donde está definida)")
+    print("\n3. AUC univariante (sobre las filas donde está definida)")
     print("-" * 62)
     existentes = [c for c in feature_columns(tabla) if c not in NUEVAS]
     auc = {}
@@ -141,7 +140,7 @@ def main() -> None:
               f"{list(auc.index).index(col) + 1} de {len(auc)}   (ya en el pipeline)")
 
     # --- 4. Evaluación por episodio ----------------------------------------
-    print(f"\n4. Detección por episodio (protocolo de la operadora)")
+    print("\n4. Detección por episodio (protocolo de la operadora)")
     print("-" * 62)
     reglas = [
         ("carga_ciclo_prev", 80, "ciclo cerrado"),
@@ -154,8 +153,8 @@ def main() -> None:
             serie.index, (valores >= umbral).values,
             merge_gap_minutes=60, min_duration_minutes=15,
         )
-        res = ev.report(alarmas, start=serie.index.min(), end=serie.index.max(),
-                        titulo=f"{variable} >= {umbral}  ({etiqueta})")
+        ev.report(alarmas, start=serie.index.min(), end=serie.index.max(),
+                  titulo=f"{variable} >= {umbral}  ({etiqueta})")
 
         # ¿Cuántas "falsas alarmas" caen en los días sospechosos del EDA?
         falsas = ev.false_alarm_rate(alarmas)["episodios"]

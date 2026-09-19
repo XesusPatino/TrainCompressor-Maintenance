@@ -30,7 +30,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Variables derivadas (ciclo de trabajo) | **completado** — [`notebooks/02_features.ipynb`](notebooks/02_features.ipynb) |
 | EDA de las 21 ventanas del experto | **completado** — [`notebooks/03_eda_incidencias.ipynb`](notebooks/03_eda_incidencias.ipynb) |
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
-| Isolation Forest (detección de anomalías) | pendiente |
+| Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
 | SHAP sobre ambos modelos | pendiente |
 | Asistente RAG prescriptivo | pendiente |
 | API REST (FastAPI) | pendiente |
@@ -80,6 +80,12 @@ Entrenado con abril-mayo (10 episodios del experto) y evaluado en junio-julio (6
 
 El modelo cambia un episodio de recall por cuatro falsas alarmas menos en dos meses, y la única que da no es falsa: el 8 de junio el compresor sigue en carga continua con la avería UCI #3 aún sin reparar. Las dos averías de UCI del periodo se detectan con 9 y 78 horas de margen sobre la intervención, frente a las 2 que exige la operadora. Lo que se pierde es un episodio de la segunda firma, que el modelo no vio al entrenar.
 
+## Resultado del detector de anomalías
+
+Un Isolation Forest entrenado solo con la operación normal de febrero promete lo que al supervisado le falta: no necesita haber visto una avería para señalarla ([`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb)). En la práctica **no compensa**. En junio-julio, con el umbral calibrado igual que el del supervisado, la versión entrenada solo con febrero detecta 3 de 6 episodios, y la que se reentrena cada semana los detecta todos, pero con 29 falsas alarmas en dos meses. La mayoría de esas falsas alarmas son arranques del tren tras una parada, que para un detector sin etiquetas son tan raros como una avería.
+
+Deja dos lecciones útiles: la versión que se reentrena cada semana **anticipa 13 horas** la única avería con degradación progresiva, y la avería de julio que se le escapa al supervisado se reconoce mejor con una sola variable física —carga continua al arrancar— que con un detector genérico. **El detector principal del sistema es el supervisado.**
+
 ## Decisiones metodológicas
 
 - **Split temporal, nunca aleatorio.** Con una muestra cada 10 s, un split aleatorio deja instantes contiguos de la misma incidencia a ambos lados del corte: el modelo memoriza vecinos temporales en lugar de aprender el fallo, y las métricas se disparan a valores irreales.
@@ -96,10 +102,10 @@ TFM_IA/
 │   ├── config.py        rutas, diccionario de señales y ventanas de fallo
 │   ├── viz.py           paleta y estilo comunes a todas las figuras
 │   ├── data/            carga, etiquetado, continuidad temporal, features
-│   ├── models/          entrenamiento y evaluación
+│   ├── models/          supervisado, anomalías, evaluación por episodio y registro de modelos
 │   ├── xai/             explicabilidad (SHAP)
 │   └── rag/             recuperación semántica y generación acotada
-├── notebooks/           01 EDA · 02 variables · 03 incidencias del experto · 04 modelo supervisado
+├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías
 ├── experiments/         pruebas independientes con su veredicto, fuera del pipeline
 ├── sql/                 esquema de SQL Server
 ├── api/                 FastAPI: /predict, /explain, /prescribe
