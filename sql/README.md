@@ -67,6 +67,7 @@ erDiagram
     }
     Explicaciones_SHAP {
         bigint explicacion_id PK
+        nvarchar grupo
         nvarchar senal
         decimal valor_shap
         tinyint orden
@@ -100,6 +101,8 @@ erDiagram
 **Dos etiquetas, en dos columnas.** Además de los cuatro partes de UCI, la tabla carga los 21 fallos que reportó el experto de la operadora (Davari et al., DSAA 2021; ver `docs/papers/davari2021_dsaa.md`), con `origen = 'informe_experto'`. No se mezclan: `vw_TelemetriaEtiquetada` expone `failure` (partes de UCI y confirmaciones del operario) y `failure_expert` (informe del experto) por separado, y el modelo elige con cuál entrenar. La vista usa `OUTER APPLY` / `EXISTS` en lugar de `LEFT JOIN` porque ambas fuentes se solapan en cuatro averías, y un `LEFT JOIN` duplicaría esas filas de telemetría sin avisar.
 
 **Las explicaciones SHAP van en tabla hija, no en una columna JSON.** El dashboard necesita agregar por señal — «qué sensor explica más alertas este mes» — y con JSON habría que abrir documento por documento.
+
+**Cada explicación se guarda por señal física (`grupo`), no por variable.** Añadido en el paso 8 (`notebooks/06_shap.ipynb`): variables de la misma señal, como `DV_pressure` y `DV_pressure_vs_base`, se reparten el mérito de forma arbitraria, y por variables una alarma se explicaría con dos puestos que dicen lo mismo. Cada fila guarda el grupo, su variable principal (`senal`) con su valor, y la contribución del grupo entero. `vw_ImportanciaSenales` agrega por `grupo`.
 
 **La tabla `Modelos` no es opcional.** Una predicción guardada sin saber qué modelo, con qué datos y con qué corte temporal se entrenó no es trazable, y una recomendación de mantenimiento que no se puede reconstruir no sirve para nada. Por eso `split_tipo` y `split_fecha_corte` son columnas propias y no un campo suelto dentro del JSON de métricas: son la decisión metodológica central del proyecto.
 

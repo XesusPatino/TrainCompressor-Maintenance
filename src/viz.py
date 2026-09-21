@@ -9,6 +9,7 @@ lee como un documento único y no como un collage.
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib.patches import FancyBboxPatch
 
@@ -138,6 +139,38 @@ def shade_failures(ax, windows, label: bool = False, alpha: float = 0.13) -> Non
             zorder=0,
             label="Ventana de fallo documentada" if (label and i == 0) else None,
         )
+
+
+def plot_signed_heatmap(ax, data: pd.DataFrame, fmt: str = "{:+.2f}", limit=None):
+    """Mapa de calor de valores con signo, centrado en cero y anotado.
+
+    Rojo empuja hacia la avería y azul la frena. Se usa para las
+    contribuciones SHAP medias por grupo de variables (`06_shap.ipynb`).
+
+    Args:
+        ax: eje de matplotlib.
+        data: filas = casos, columnas = grupos.
+        fmt: formato de las anotaciones.
+        limit: extremo simétrico de la escala; por defecto, el máximo absoluto.
+
+    Returns:
+        La imagen de `imshow`, por si se quiere añadir una barra de color.
+    """
+    valores = data.to_numpy(dtype=float)
+    limite = limit if limit is not None else np.nanmax(np.abs(valores))
+    im = ax.imshow(valores, cmap="RdBu_r", vmin=-limite, vmax=limite, aspect="auto")
+    ax.set_xticks(range(data.shape[1]), data.columns, rotation=30, ha="right")
+    ax.set_yticks(range(data.shape[0]), data.index)
+    ax.grid(False)
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    for i in range(data.shape[0]):
+        for j in range(data.shape[1]):
+            v = valores[i, j]
+            ax.text(j, i, fmt.format(v), ha="center", va="center", fontsize=8,
+                    color="white" if abs(v) > 0.6 * limite else PALETTE["ink"])
+    return im
 
 
 def plot_apu_schematic(figsize=(13.5, 3.6)):

@@ -294,14 +294,21 @@ GO
    señal ("qué sensor explica más alertas este mes") y eso con JSON obliga a
    abrir cada documento. Se guardan solo las principales contribuciones por
    predicción, no las quince: almacenar el vector completo multiplicaría el
-   volumen sin aportar nada al diagnóstico. */
+   volumen sin aportar nada al diagnóstico.
+
+   Cada fila es un motivo de la alarma por SEÑAL FÍSICA (`grupo`), no por
+   variable suelta: por variables, DV_pressure y DV_pressure_vs_base
+   ocuparían dos puestos diciendo lo mismo (notebooks/06_shap.ipynb,
+   src/xai/explain.py). `senal` es la variable que más aporta dentro del
+   grupo, y `valor_shap` la contribución del grupo entero. */
 CREATE TABLE dbo.Explicaciones_SHAP
 (
     explicacion_id      BIGINT          IDENTITY(1,1) NOT NULL,
     prediccion_id       BIGINT          NOT NULL,
-    senal               NVARCHAR(50)    NOT NULL,
-    valor_shap          DECIMAL(12,8)   NOT NULL,
-    valor_senal         DECIMAL(12,4)   NULL,       -- valor del sensor en ese instante
+    grupo               NVARCHAR(50)    NOT NULL,   -- señal física: 'DV_pressure', 'Ciclo de trabajo'...
+    senal               NVARCHAR(50)    NOT NULL,   -- variable principal del grupo
+    valor_shap          DECIMAL(12,8)   NOT NULL,   -- contribución del grupo a la salida del modelo
+    valor_senal         DECIMAL(12,4)   NULL,       -- valor de la variable principal
     orden               TINYINT         NOT NULL,   -- 1 = mayor contribución
 
     CONSTRAINT PK_Explicaciones_SHAP PRIMARY KEY CLUSTERED (explicacion_id),
@@ -311,8 +318,8 @@ CREATE TABLE dbo.Explicaciones_SHAP
 );
 GO
 
-CREATE NONCLUSTERED INDEX IX_Explicaciones_senal
-    ON dbo.Explicaciones_SHAP (senal) INCLUDE (valor_shap);
+CREATE NONCLUSTERED INDEX IX_Explicaciones_grupo
+    ON dbo.Explicaciones_SHAP (grupo) INCLUDE (valor_shap, orden);
 GO
 
 

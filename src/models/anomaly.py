@@ -38,13 +38,22 @@ from src.config import (
     ALARM_MIN_DURATION_MINUTES,
     ANALOG_COLS,
     ANOMALY_TRAIN_END,
+    EXPERT_COVERAGE,
     EXPERT_FAILURE_WINDOWS,
     RANDOM_SEED,
+    SUPERVISED_SPLIT_DATE,
     TIMESTAMP_COL,
+    UNLABELED_ANOMALIES,
 )
 from src.data.features import add_window_means, build_feature_table, feature_columns
 from src.data.loader import label_failures, load_data
 from src.models.evaluation import mask_to_episodes
+from src.models.supervised import (
+    choose_threshold,
+    expert_episodes,
+    in_windows,
+    threshold_curve,
+)
 
 # Señales crudas con deriva estacional documentada: fuera del detector.
 DRIFTING_RAW = ("Oil_temperature",)
@@ -61,6 +70,10 @@ IF_PARAMS = {
 
 # Criterio de anomalía extrema del diagrama de caja (Q3 + 3·IQR).
 IQR_K = 3.0
+
+# Rejilla de múltiplos k de la valla para calibrar el umbral con abril-mayo
+# (`calibrate_threshold`). Centrada en 1, que es la valla a priori.
+CALIBRATION_GRID = np.round(np.arange(0.80, 1.31, 0.01), 2)
 
 
 # ---------------------------------------------------------------------------
@@ -161,6 +174,27 @@ def iqr_threshold(scores, k: float = IQR_K) -> float:
     return float(q3 + k * (q3 - q1))
 
 
+def calibrate_threshold(tabla: pd.DataFrame, relative_score,
+                        grid=CALIBRATION_GRID):
+    """Múltiplo k de la valla con mejor F1 por episodio en abril-mayo.
+
+    Mismo criterio que el umbral del modelo supervisado: F1 por episodio
+    frente a la etiqueta del experto, sobre el periodo de entrenamiento del
+    supervisado y sin las zonas grises. El detector sigue sin ver averías al
+    entrenar, pero el umbral sí usa etiquetas: hay que declararlo así.
+
+    Returns:
+        (k elegido, curva de F1, recall y precisión para cada k).
+    """
+    ts = tabla[TIMESTAMP_COL]
+    inicio, corte = pd.Timestamp(EXPERT_COVERAGE[0]), pd.Timestamp(SUPERVISED_SPLIT_DATE)
+    calibracion = (((ts >= inicio) & (ts < corte)).to_numpy()
+                   & ~in_windows(ts, UNLABELED_ANOMALIES))
+    curva = threshold_curve(ts[calibracion], np.asarray(relative_score)[calibracion],
+                            expert_episodes(inicio, corte), grid)
+    return choose_threshold(curva), curva
+
+
 def to_alarms(timestamps, relative_score) -> list:
     """Alarmas con la política común: puntuación relativa >= 1."""
     return mask_to_episodes(
@@ -199,7 +233,8 @@ def fit_fixed(tabla: pd.DataFrame, features: list,
 
 
 def fit_sliding(tabla: pd.DataFrame, features: list, window_weeks: int = 4,
-                first_train_end=ANOMALY_TRAIN_END, step_days: int = 7) -> dict:
+                first_train_end=ANOMALY_TRAIN_END, step_days: int = 7,
+                keep_models: bool = False) -> dict:
     """Reentrenamiento semanal deslizante, con el protocolo de DSAA 2021.
 
     Se entrena con las últimas `window_weeks` semanas, se puntúa la semana
@@ -212,17 +247,22 @@ def fit_sliding(tabla: pd.DataFrame, features: list, window_weeks: int = 4,
     conocido: una avería que se le escape entra en el entrenamiento, y a
     partir de ahí la verá como normal.
 
+    Args:
+        keep_models: si True, conserva el modelo y el umbral de cada semana,
+            para poder explicar después sus alarmas (paso 8, SHAP).
+
     Returns:
         Diccionario con la puntuación relativa de cada fila (NaN en el
-        primer periodo, que solo sirve para entrenar), el registro semanal
-        y la máscara de minutos excluidos.
+        primer periodo, que solo sirve para entrenar), el registro semanal,
+        la máscara de minutos excluidos y, si se pidieron, los modelos
+        semanales como tuplas (inicio de la semana, modelo, umbral).
     """
     ts = tabla[TIMESTAMP_COL]
     relativa = np.full(len(tabla), np.nan)
     excluidos = np.zeros(len(tabla), dtype=bool)
     paso = pd.Timedelta(days=step_days)
     corte, final = pd.Timestamp(first_train_end), ts.max()
-    registro = []
+    registro, modelos = [], []
 
     while corte <= final:
         entreno = ((ts >= corte - pd.Timedelta(weeks=window_weeks))
@@ -238,10 +278,15 @@ def fit_sliding(tabla: pd.DataFrame, features: list, window_weeks: int = 4,
                 excluidos |= ((ts >= a) & (ts <= b)).to_numpy()
             registro.append({"semana": corte, "minutos_entreno": int(entreno.sum()),
                              "umbral": umbral, "alarmas": len(alarmas)})
+            if keep_models:
+                modelos.append((corte, modelo, umbral))
         corte += paso
 
-    return {"relativa": relativa, "registro": pd.DataFrame(registro),
-            "excluidos": excluidos}
+    resultado = {"relativa": relativa, "registro": pd.DataFrame(registro),
+                 "excluidos": excluidos}
+    if keep_models:
+        resultado["modelos"] = modelos
+    return resultado
 
 
 # ---------------------------------------------------------------------------

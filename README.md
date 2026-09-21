@@ -31,7 +31,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | EDA de las 21 ventanas del experto | **completado** — [`notebooks/03_eda_incidencias.ipynb`](notebooks/03_eda_incidencias.ipynb) |
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
 | Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
-| SHAP sobre ambos modelos | pendiente |
+| SHAP sobre ambos modelos | **completado** — [`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb) |
 | Asistente RAG prescriptivo | pendiente |
 | API REST (FastAPI) | pendiente |
 | Dashboard (Streamlit) | pendiente |
@@ -86,6 +86,17 @@ Un Isolation Forest entrenado solo con la operación normal de febrero promete l
 
 Deja dos lecciones útiles: la versión que se reentrena cada semana **anticipa 13 horas** la única avería con degradación progresiva, y la avería de julio que se le escapa al supervisado se reconoce mejor con una sola variable física —carga continua al arrancar— que con un detector genérico. **El detector principal del sistema es el supervisado.**
 
+## Qué ha aprendido el modelo (SHAP)
+
+SHAP reparte cada predicción entre las variables que la producen, y sirve para dos cosas: auditar qué ha aprendido el modelo y explicarle al operario por qué salta cada alarma ([`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb)). Las variables se agrupan por la señal física de la que salen, porque SHAP reparte al azar el mérito entre variables que dicen lo mismo.
+
+- **El modelo ha aprendido la física de la fuga.** El grupo que más pesa es el ciclo de trabajo: el compresor que no para.
+- **Pero está atado al tipo de avería que vio al entrenar.** Con `DV_pressure` alta, la señal de la firma A, suma hasta +0,12 de probabilidad; en las averías de la firma B, donde `DV_pressure` es normal, resta hasta 0,22. La avería de julio que se escapa se queda en 0,55 por esa resta, con el umbral en 0,70.
+- **Las señales propias de la firma B están en el modelo, pero no las usa.** Ninguno de sus 300 árboles corta por el presostato de baja (`LPS`), que en abril-mayo nunca se activó en una avería, y la presión del panel (`TP3`) apenas pesa. No es un problema de umbral: el modelo necesita ver esa avería al entrenar.
+- **Lo que evita las falsas alarmas son tres frenos**: la corriente del motor, `DV_pressure` y la temperatura del aceite. El aceite, que el EDA señaló por su sesgo estacional, no detecta averías: solo frena falsas alarmas.
+- **Cada alarma sale con dos o tres motivos físicos**, y los motivos distinguen las dos firmas: ciclo de trabajo y `DV_pressure` en la A, ciclo y corriente en la B. Es la entrada del asistente prescriptivo.
+- **Las falsas alarmas del Isolation Forest en los arranques tienen una causa concreta**: al empezar cada tramo, dos variables de ciclo de una hora trabajan con 15 minutos de historia y hacen que todo arranque parezca anómalo. Queda como primera mejora de las variables.
+
 ## Decisiones metodológicas
 
 - **Split temporal, nunca aleatorio.** Con una muestra cada 10 s, un split aleatorio deja instantes contiguos de la misma incidencia a ambos lados del corte: el modelo memoriza vecinos temporales en lugar de aprender el fallo, y las métricas se disparan a valores irreales.
@@ -105,13 +116,13 @@ TFM_IA/
 │   ├── models/          supervisado, anomalías, evaluación por episodio y registro de modelos
 │   ├── xai/             explicabilidad (SHAP)
 │   └── rag/             recuperación semántica y generación acotada
-├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías
+├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías · 06 SHAP
 ├── experiments/         pruebas independientes con su veredicto, fuera del pipeline
 ├── sql/                 esquema de SQL Server
 ├── api/                 FastAPI: /predict, /explain, /prescribe
 ├── dashboard/           Streamlit
 ├── artifacts/           modelos y figuras generados (no versionado)
-└── docs/                documentación del dataset, anteproyecto, plantillas y fichas de papers
+└── docs/                documentación del dataset, anteproyecto, hoja de ruta, plantillas y fichas de papers
 ```
 
 ## Puesta en marcha

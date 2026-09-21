@@ -153,14 +153,15 @@ GO
 
 
 /* ---------------------------------------------------------------------------
-   Agregado de atribuciones SHAP por señal.
+   Agregado de atribuciones SHAP por señal física.
 
-   Responde a "qué sensores están explicando las alertas" sin abrir
+   Responde a "qué señales están explicando las alertas" sin abrir
    predicción por predicción. Es el respaldo de la pestaña de explicabilidad
    del dashboard y, sobre todo, la forma de detectar que el modelo se ha
-   empezado a apoyar en una variable que no debería — por ejemplo la
-   temperatura del aceite, cuyo poder discriminante el EDA identificó como
-   parcialmente estacional y no causal.
+   empezado a apoyar en una señal que no debería — por ejemplo la
+   temperatura del aceite, cuyo AUC el EDA encontró inflado por la estación.
+   Agrega por `grupo` y no por variable: las variables de una misma señal
+   se reparten el mérito de forma arbitraria (notebooks/06_shap.ipynb).
    --------------------------------------------------------------------------- */
 CREATE VIEW dbo.vw_ImportanciaSenales
 AS
@@ -168,7 +169,7 @@ SELECT
     p.equipo_id,
     m.nombre                            AS modelo,
     m.version,
-    s.senal,
+    s.grupo,
     COUNT(*)                            AS n_apariciones,
     SUM(CASE WHEN s.orden = 1 THEN 1 ELSE 0 END) AS n_veces_principal,
     CAST(AVG(ABS(s.valor_shap)) AS DECIMAL(12,8)) AS impacto_medio
@@ -176,7 +177,7 @@ FROM dbo.Explicaciones_SHAP AS s
 INNER JOIN dbo.Predicciones_ML AS p ON p.prediccion_id = s.prediccion_id
 INNER JOIN dbo.Modelos AS m         ON m.modelo_id     = p.modelo_id
 WHERE p.clase_predicha = 1
-GROUP BY p.equipo_id, m.nombre, m.version, s.senal;
+GROUP BY p.equipo_id, m.nombre, m.version, s.grupo;
 GO
 
 PRINT 'Vistas creadas correctamente.';
