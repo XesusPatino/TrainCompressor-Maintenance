@@ -41,12 +41,16 @@ pyflakes==3.2.0       # comprobacion estatica del codigo de src/
 # SQLAlchemy==2.0.36
 
 # --- RAG / PLN (Modulo 4) -------------------------------------------------
-# langchain                      # citado en el anteproyecto; fijar version al instalar
-# sentence-transformers==3.3.1   # arrastra torch (~2.5 GB)
-# chromadb==0.5.23
-# nltk==3.9.1
-# openai==1.57.0
-# ollama==0.4.4
+# Solo tecnicas del temario de NLP del master (src/rag/plan_rag.md).
+# torch (~1 GB) lo necesita el buscador zero-shot. En Windows hay que
+# importarlo antes que pandas: ver la nota de src/rag/__init__.py.
+# El modelo zero-shot (Recognai/bert-base-spanish-wwm-cased-xnli, 439 MB) lo
+# descarga transformers la primera vez, a la cache del usuario.
+spacy==3.8.16
+es_core_news_md @ https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl
+gensim==4.4.0
+transformers==5.17.0
+torch==2.14.0
 
 # --- API y dashboard (Modulo 5) -------------------------------------------
 # fastapi==0.115.6

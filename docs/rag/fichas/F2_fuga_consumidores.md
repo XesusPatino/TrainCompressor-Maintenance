@@ -2,47 +2,37 @@
 id: F2
 titulo: Fuga de aire en la tubería de los consumidores
 tipo: averia
-subsistema: Panel neumático
 senales: TP3, Reservoirs, LPS, DV_pressure, DV_eletric, Motor_current
-categoria_sql: fugas_aire
-estado: borrador
-validado_por:
-fecha_validacion:
+revisada: no
 ---
 
-## Descripción
+## Qué es
 
-- Fuga de aire en una tubería que alimenta a varios consumidores del sistema, como los frenos o la suspensión. [MPT22]
+- Fuga de aire en una tubería que alimenta a varios consumidores del tren, como los frenos o la suspensión. [MPT22]
 - Uno de los consumidores de la unidad de producción de aire es la suspensión secundaria, que mantiene la altura del vehículo sea cual sea el número de pasajeros. [MPT22]
-- `LPS` se activa cuando la presión baja de 7 bar. [UCI-DD]
+- `LPS` es el presostato de baja presión: se activa cuando la presión baja de 7 bar. [UCI-DD]
+- Las fugas hacen fluctuar la presión del sistema y obligan al compresor a trabajar más tiempo, lo que acorta la vida del equipo. [DOE-T3]
 
-## Firma observable
+## Cómo se ve en las señales
 
-- En MetroPT-3, los episodios 14 a 16 del informe del experto (firma B, julio) tienen `DV_pressure` normal, `TP3` con mínimos de 1,2 a 5,9 bar y `LPS` activo entre el 30 % y el 100 % del tiempo. [NB03] [DSAA21]
-- Relacionar la firma B con esta ficha es una hipótesis: el caso de 2022 de la avería del secador (F1) también produjo caídas de presión con `LPS`, así que la firma B es compatible con las dos. [MPT22] [NB03]
-- El Random Forest no usa `LPS` y apenas usa `TP3`: sus motivos SHAP en las alarmas de firma B son solo el ciclo de trabajo y la corriente del motor. La firma B se reconoce en las señales, no en la explicación del modelo. [NB06]
-
-## Casos documentados
-
-- MetroPT (2022), avería 1, en una unidad del mismo tipo de la misma operadora: del 28/02/2022 a las 21:53 al 01/03/2022 a las 02:00. Tubería reventada y caída catastrófica de presión hacia las 23:00. [MPT22]
-- En MetroPT-3 no hay ningún caso con el componente identificado. [DSAA21] [UCI-DD]
-
-## Consecuencias documentadas
-
-- En el caso de 2022 se clasificó como avería grave y el tren tuvo que retirarse de la operación. [MPT22]
-- La unidad de producción de aire no tiene redundancia: su avería supone la retirada inmediata del tren para repararlo. [MPT22]
-- En una instalación industrial, las fugas hacen caer la presión del sistema. [DOE-SB] [DOE-T3]
-
-## Gravedad
-
-- PENDIENTE: el caso documentado se clasificó como avería grave con retirada del tren. Falta que el autor decida si eso se generaliza a toda alarma compatible con esta ficha.
+- En MetroPT-3, las averías de firma B (episodios 14 a 16, en julio) tienen `DV_pressure` normal, la presión del panel (`TP3`) con mínimos de 1,2 a 5,9 bar y `LPS` activo entre el 30 % y el 100 % del tiempo. [NB03] [DSAA21]
+- Una caída de presión con `LPS` activo es compatible con esta avería, pero también con la del secador (F1), que en 2022 produjo caídas de presión con `LPS`. [MPT22] [NB03]
+- El modelo no usa `LPS` y casi no usa `TP3`: en las alarmas de firma B sus motivos son el ciclo de trabajo y la corriente del motor, así que la firma B se reconoce mirando las señales. [NB06]
 
 ## Qué comprobar
 
-- {tecnico} Borrador desde una fuente industrial, no ferroviaria: las zonas de fuga más comunes son acoplamientos, mangueras, tubos, racores, uniones de tubería y reguladores de presión. [DOE-SB] [DOE-T3]
-- PENDIENTE: {puesto_mando} qué hacer al recibir la alarma.
-- PENDIENTE: {maquinista} qué hacer al recibir la alarma.
+- Las zonas de fuga más habituales: acoplamientos, mangueras, tubos, racores, uniones de tubería, desconexiones rápidas, válvulas, bridas y reguladores. [DOE-T3]
+- Las líneas de aire, sobre todo las uniones, además de abrazaderas, válvulas, mangueras, reguladores, filtros y conexiones de manómetros. [CAC-F5]
+- Las fugas se localizan con un detector acústico de ultrasonidos, que reconoce el silbido del aire, o con agua jabonosa aplicada con una brocha en las zonas sospechosas. [DOE-T3]
+- Si hay varias fugas, conviene reparar primero las más grandes. [DOE-T3]
 
-## Nivel de evidencia
+## Gravedad
 
-- Avería documentada en otra unidad del mismo tipo (2022). Su correspondencia con la firma B de MetroPT-3 no está determinada: la firma es compatible también con F1. [MPT22] [NB03]
+- Alta: en el caso documentado de 2022, la tubería reventó, la presión cayó de forma catastrófica y el tren tuvo que retirarse de la operación. [MPT22]
+- La unidad de producción de aire no tiene redundancia, y su avería obliga a retirar el tren para repararlo. [MPT22]
+- La operadora pide detectar la avería al menos 2 horas antes de que el tren deje de estar operativo, para retirarlo de la vía con seguridad. [MPT22]
+
+## Casos documentados
+
+- MetroPT (2022), en una unidad del mismo tipo de la misma operadora: del 28/02/2022 a las 21:53 al 01/03/2022 a las 02:00, con una tubería reventada y una caída catastrófica de presión hacia las 23:00. [MPT22]
+- En MetroPT-3 ninguna avería tiene el componente identificado. [DSAA21] [UCI-DD]

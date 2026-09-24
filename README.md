@@ -17,7 +17,7 @@ Tres capas encadenadas:
 |---|---|---|
 | Predictiva | clasifica el estado del compresor (normal / fuga) | scikit-learn, XGBoost, Isolation Forest |
 | Explicativa | atribuye la predicción a señales concretas | SHAP |
-| Prescriptiva | redacta la recomendación de mantenimiento | RAG (embeddings + LLM acotado) |
+| Prescriptiva | recomienda qué comprobar, con sus fuentes | RAG (spaCy, TF-IDF, Word2Vec, Transformer zero-shot) |
 
 Todo ello expuesto por una API REST y consumido desde un dashboard, con las predicciones persistidas en SQL Server (LocalDB en desarrollo) para trazabilidad y auditoría.
 
@@ -32,7 +32,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
 | Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
 | SHAP sobre ambos modelos | **completado** — [`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb) |
-| Asistente RAG prescriptivo | **en curso**: plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md); base de conocimiento en borrador en [`docs/rag/`](docs/rag/) |
+| Asistente RAG prescriptivo | **en curso**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)) y buscadores ([`src/rag/`](src/rag/)) hechos; falta la evaluación. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
 | API REST (FastAPI) | pendiente |
 | Dashboard (Streamlit) | pendiente |
 
@@ -103,7 +103,7 @@ SHAP reparte cada predicción entre las variables que la producen, y sirve para 
 - **Nunca *accuracy* como métrica principal.** Con un 1,97 % de positivos, predecir siempre "normal" acierta el 98 % sin detectar una sola fuga. Y el ROC-AUC por muestra se satura por encima de 0,98 con casi cualquier variable, así que tampoco discrimina. **La métrica principal es la evaluación por episodio** que fijó la operadora: ¿se detectó la avería?, ¿cuántas falsas alarmas al mes?, ¿con cuánto margen antes de la intervención?
 - **Clasificación binaria.** Solo hay un modo de fallo documentado. El informe del experto amplía las ventanas pero no desglosa el tipo de fallo, así que el planteamiento sigue siendo fallo / normal.
 - **Features derivadas por tramo continuo**, respetando los huecos del registro.
-- **El LLM del módulo RAG es intercambiable** (OpenAI / Ollama local) y se limita a redactar lo ya recuperado de la base de conocimiento: no inventa recomendaciones. En mantenimiento industrial, una alucinación no es un error inocuo.
+- **El asistente no inventa nada.** Busca en una base de conocimiento con técnicas de PLN del temario del máster (limpieza con spaCy, TF-IDF, Word2Vec y un Transformer zero-shot) y responde con una plantilla fija: cada frase sale de una ficha y lleva su fuente. En mantenimiento industrial, una alucinación no es un error inocuo.
 
 ## Estructura
 

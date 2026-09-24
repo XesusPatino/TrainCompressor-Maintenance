@@ -1,50 +1,49 @@
-# Fichas de modo de fallo (capa 1 de la base de conocimiento)
+# Fichas de la base de conocimiento
 
-Una ficha por avería, o por situación que explica una falsa alarma. Es el núcleo curado del asistente: los documentos de `docs/rag/fuentes/` respaldan y amplían, pero lo que llega al usuario sale de aquí. Plan completo en `src/rag/plan_rag.md`.
-
-`src/rag/knowledge.py` carga y valida estas fichas. **Una ficha que no pasa la validación no se carga.**
+Una ficha por avería, o por situación que explica una falsa alarma. Es lo que el asistente busca y lo que muestra al operario. Plan completo en `src/rag/plan_rag.md`; el código que las lee es `src/rag/knowledge.py`.
 
 ## Formato
 
-Cabecera entre dos líneas `---`, con un campo `clave: valor` por línea:
+Una cabecera entre dos líneas `---`:
 
-| Campo | Valores |
+| Campo | Qué es |
 |---|---|
-| `id` | `F1`, `F2`… Coincide con el prefijo del nombre del fichero |
-| `titulo` | Texto libre |
-| `tipo` | `averia` · `no_averia` · `sin_explicar` |
-| `subsistema` | Uno de `SUBSYSTEM_ORDER` (`src/config.py`) o `Adquisición de datos` |
-| `senales` | Señales del dataset, separadas por comas; deben existir en `SIGNAL_INFO` |
-| `categoria_sql` | Categoría de `Base_Conocimiento_RAG`, o vacío si hay que ampliar la restricción del esquema (bloque B7) |
-| `estado` | `borrador` · `validada` |
-| `validado_por`, `fecha_validacion` | Vacíos hasta que el autor valide la ficha (decisión D2) |
+| `id` | `F1`, `F2`… Coincide con el principio del nombre del fichero |
+| `titulo` | Nombre corto de la avería o situación |
+| `tipo` | `averia`, `no_averia` o `sin_explicar` |
+| `senales` | Señales del dataset relacionadas, separadas por comas |
+| `revisada` | `no` hasta que el autor la revise; después, `sí` |
 
-Después, siete secciones `##`, todas obligatorias y en este orden:
+Y cinco secciones, en este orden, cada una con viñetas (`- `):
 
-1. `## Descripción`
-2. `## Firma observable`
-3. `## Casos documentados`
-4. `## Consecuencias documentadas`
-5. `## Gravedad`
-6. `## Qué comprobar`
-7. `## Nivel de evidencia`
+1. `## Qué es`
+2. `## Cómo se ve en las señales`
+3. `## Qué comprobar`
+4. `## Gravedad`
+5. `## Casos documentados`
 
-## Reglas
+## Una sola regla
 
-- **Cada viñeta (`- `) cita al menos una fuente** con su identificador entre corchetes, p. ej. `[MPT22]`, **o empieza por `PENDIENTE:`**. Los identificadores válidos son los de `docs/rag/fuentes.md`. El cargador rechaza la ficha si una viñeta no cumple ninguna de las dos cosas.
-- **`PENDIENTE:`** marca lo que ninguna fuente respalda todavía. El asistente no lo muestra: en su lugar responde «consultar al técnico».
-- **Perfiles (decisión D1).** Cada viñeta de `## Qué comprobar` empieza con los perfiles a los que va dirigida, entre llaves: `{tecnico}`, `{puesto_mando}`, `{maquinista}`, o varios separados por comas. Una viñeta sin perfiles no es válida.
-- **Solo `estado: validada` llega a la respuesta final.** Las fichas en `borrador` sí participan en la evaluación de la recuperación, que mide si se encuentra la ficha correcta, no si su contenido es definitivo.
-- **Lenguaje:** «compatible con», nunca «es», cuando se relaciona una firma observada con un componente. Ver `investigacion_rag.md`, sección del hallazgo clave.
+**Cada viñeta cita al menos una fuente** con su identificador entre corchetes, por ejemplo `[MPT22]`. Los identificadores están en `docs/rag/fuentes.md`. Si una viñeta no tiene fuente, o cita una que no está en el catálogo, la ficha no se carga.
+
+Dos matices de redacción:
+
+- Cuando se relaciona una firma de las señales con un componente, se dice **«compatible con»**, nunca «es»: ninguna fuente asigna un componente a las averías de MetroPT-3.
+- «Qué comprobar» sale de manuales de **instalaciones industriales de aire comprimido**, no de un procedimiento ferroviario. La respuesta del asistente lo avisa.
+
+Cada viñeta es un **fragmento**: la unidad que indexan los buscadores. Por eso cada una se escribe como una frase que se entiende sola.
 
 ## Fichas
 
-| Id | Título | Tipo | Estado |
-|---|---|---|---|
-| F1 | Fuga de aire por las purgas del secador | avería | borrador |
-| F2 | Fuga de aire en la tubería de los consumidores | avería | borrador |
-| F3 | Fuga de aceite del compresor | avería | borrador |
-| F4 | Arranque tras una parada | no avería | borrador |
-| F5 | «En carga» con el motor parado | no avería | borrador |
-| F6 | Caída del bloque de señales digitales | no avería | borrador |
-| F7 | Carga casi permanente sin firma de avería | sin explicar | borrador |
+| Id | Título | Tipo |
+|---|---|---|
+| F1 | Fuga de aire por las purgas del secador | avería |
+| F2 | Fuga de aire en la tubería de los consumidores | avería |
+| F3 | Fuga de aceite del compresor | avería |
+| F4 | Arranque tras una parada | no avería |
+| F5 | «En carga» con el motor parado | no avería |
+| F6 | Caída del bloque de señales digitales | no avería |
+| F7 | Carga casi permanente sin firma de avería | sin explicar |
+| F8 | Qué significa cada señal | glosario |
+
+**F8 no es un fichero:** `knowledge.py` la genera a partir de `SIGNAL_INFO` (`src/config.py`), para no copiar la descripción de las señales en dos sitios.
