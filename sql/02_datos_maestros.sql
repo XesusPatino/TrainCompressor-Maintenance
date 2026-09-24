@@ -33,8 +33,10 @@ DECLARE @equipo_id INT = (SELECT equipo_id FROM dbo.Equipos WHERE codigo = N'APU
    Incidencias documentadas en los partes de mantenimiento
 
    Las cuatro proceden de la tabla "Failure Information" de
-   docs/Data Description_Metro.pdf. Todas son fuga de aire con severidad
-   alta, lo que convierte el problema en binario.
+   docs/Data Description_Metro.pdf, que las atribuye a los partes de la
+   empresa operadora ("failure reports provided by the company"), no al
+   fabricante del compresor. Todas son fuga de aire con severidad alta, lo
+   que convierte el problema en binario.
    --------------------------------------------------------------------------- */
 /* Solo se reemplazan las incidencias que carga este script. Las
    confirmaciones que haya introducido el operario desde el dashboard
@@ -57,7 +59,7 @@ INSERT INTO dbo.Historico_Incidencias
 VALUES
     (@equipo_id, '2020-04-18 00:00:00', '2020-04-18 23:59:00', '2020-04-19 01:00:00',
      N'fuga_aire', N'alta',
-     N'Fuga de aire de alto estrés. Parte de mantenimiento del fabricante.',
+     N'Fuga de aire de alto estrés. Parte de mantenimiento de la operadora (Metro do Porto), publicado por UCI.',
      N'parte_mantenimiento', 1, N'INESC TEC'),
 
     (@equipo_id, '2020-05-29 23:30:00', '2020-05-30 06:00:00', '2020-05-30 12:00:00',
@@ -155,12 +157,12 @@ INSERT INTO dbo.Historico_Incidencias
 VALUES
     (@equipo, '2020-03-12 00:00:00', '2020-03-12 23:59:00',
      N'sospecha_fuga', N'media',
-     N'11 h con más del 80 % de tiempo en carga. Sin parte de mantenimiento asociado.',
+     N'11 h con más del 80 % de tiempo en carga. Sin parte de mantenimiento asociado; fuera del periodo que cubre el informe del experto (abril-julio).',
      N'analisis_eda', 0, NULL),
 
     (@equipo, '2020-03-29 00:00:00', '2020-03-29 23:59:00',
      N'sospecha_fuga', N'media',
-     N'19 h con más del 80 % de tiempo en carga. Sin parte de UCI, pero corroborado por el informe del experto (#9-#10, DSAA 2021).',
+     N'19 h con más del 80 % de tiempo en carga. Sin parte de mantenimiento asociado; fuera del periodo que cubre el informe del experto (abril-julio).',
      N'analisis_eda', 0, NULL),
 
     (@equipo, '2020-04-12 00:00:00', '2020-04-12 23:59:00',
@@ -175,7 +177,7 @@ VALUES
 
     (@equipo, '2020-05-20 00:00:00', '2020-05-20 23:59:00',
      N'sospecha_fuga', N'media',
-     N'19 h con más del 80 % de tiempo en carga. Sin parte de mantenimiento asociado.',
+     N'19 h con más del 80 % de tiempo en carga. Sin parte de UCI, pero corroborado por el informe del experto (#9-#10, DSAA 2021).',
      N'analisis_eda', 0, NULL);
 GO
 

@@ -9,7 +9,7 @@ intervalo (Veloso et al., *Scientific Data* 9:764, 2022):
     FN  hay un fallo observado que ningún intervalo predicho cubre
 
 Por qué esto sustituye a las métricas por muestra como criterio principal:
-con 235.678 minutos y solo cuatro episodios, una métrica por muestra mide
+con unos 246.000 minutos y solo cuatro episodios, una métrica por muestra mide
 sobre todo si el modelo reconoce que un minuto pertenece a un bloque
 homogéneo largo. Como ese bloque dura horas, el AUC se satura por encima de
 0,98 con casi cualquier variable —lo comprobamos en `02_features.ipynb`— y
@@ -26,14 +26,17 @@ import numpy as np
 import pandas as pd
 
 from src.config import (
+    ALARM_MERGE_GAP_MINUTES,
+    ALARM_MIN_DURATION_MINUTES,
     FAILURE_WINDOWS,
     MAINTENANCE_TIMES,
     REQUIRED_LEAD_HOURS,
 )
 
 
-def mask_to_episodes(timestamps, mask, merge_gap_minutes: int = 30,
-                     min_duration_minutes: int = 5) -> list:
+def mask_to_episodes(timestamps, mask,
+                     merge_gap_minutes: int = ALARM_MERGE_GAP_MINUTES,
+                     min_duration_minutes: int = ALARM_MIN_DURATION_MINUTES) -> list:
     """Convierte una serie de predicciones binarias en episodios de alarma.
 
     Un modelo rara vez emite un bloque limpio: alterna positivos y negativos
@@ -45,6 +48,12 @@ def mask_to_episodes(timestamps, mask, merge_gap_minutes: int = 30,
 
     - `merge_gap_minutes`: huecos más cortos que esto no rompen el episodio.
     - `min_duration_minutes`: episodios más cortos se descartan por ruido.
+
+    Por defecto, la política común del proyecto (`ALARM_MERGE_GAP_MINUTES`,
+    `ALARM_MIN_DURATION_MINUTES` en `src/config.py`). Hasta el 24/09/2026
+    los valores por defecto eran 30 y 5, distintos de la política declarada;
+    no afectó a ningún resultado porque todas las llamadas los pasaban
+    explícitamente.
 
     Args:
         timestamps: marcas temporales, ordenadas.
@@ -136,17 +145,39 @@ def detection_lead_time(predicted: list, observed=None,
 
     Args:
         predicted: lista de tuplas (inicio, fin) predichas.
-        observed: ventanas de fallo reales. Por defecto, las documentadas.
-        maintenance: momentos de intervención. Por defecto, los de config.
+        observed: ventanas de fallo reales, tuplas (inicio, fin, ...). Por
+            defecto, las cuatro de UCI.
+        maintenance: momentos de intervención, uno por ventana y en el mismo
+            orden. Por defecto, los de config, que solo corresponden a las
+            ventanas de UCI.
 
     Returns:
         DataFrame con una fila por incidencia: instante de detección, margen
         respecto a la intervención y si cumple el requisito de dos horas.
+
+    Raises:
+        ValueError: si se pasan ventanas sin sus intervenciones, o si no hay
+            una intervención por ventana.
     """
+    # Cada ventana se empareja con su intervención por posición. Antes del
+    # 24/09/2026, pasar otras ventanas (p. ej. las del experto) sin sus
+    # intervenciones emparejaba en silencio las cuatro primeras con las
+    # fechas de UCI y daba márgenes falsos. Ahora es un error explícito.
     if observed is None:
-        observed = [(a, b) for a, b, _ in FAILURE_WINDOWS]
-    if maintenance is None:
-        maintenance = MAINTENANCE_TIMES
+        observed = FAILURE_WINDOWS
+        if maintenance is None:
+            maintenance = MAINTENANCE_TIMES
+    elif maintenance is None:
+        raise ValueError(
+            "Con ventanas propias hay que pasar sus intervenciones: las de "
+            "config solo corresponden a las cuatro averías de UCI."
+        )
+    observed = [(w[0], w[1]) for w in observed]
+    if len(observed) != len(maintenance):
+        raise ValueError(
+            f"{len(observed)} ventanas y {len(maintenance)} intervenciones: "
+            "hace falta una intervención por ventana."
+        )
 
     filas = []
     for i, ((inicio, fin), intervencion) in enumerate(zip(observed, maintenance), 1):
@@ -154,7 +185,8 @@ def detection_lead_time(predicted: list, observed=None,
         fin = pd.Timestamp(fin)
         intervencion = pd.Timestamp(intervencion)
 
-        # Primera alarma que se solapa con la ventana o la precede.
+        # Primera alarma que se solapa con la ventana; puede haber empezado
+        # antes que ella. Una alarma que acaba antes de la ventana no cuenta.
         candidatas = [p for p in predicted if p[0] <= fin and p[1] >= inicio]
         deteccion = min((p[0] for p in candidatas), default=None)
 

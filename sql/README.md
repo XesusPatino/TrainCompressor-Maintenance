@@ -7,7 +7,7 @@ Modelo de datos del sistema. Persiste la telemetría del compresor, los partes d
 | Fichero | Contenido |
 |---|---|
 | `01_schema.sql` | Tablas, claves, índices y restricciones |
-| `02_datos_maestros.sql` | Equipo monitorizado y las 4 incidencias documentadas |
+| `02_datos_maestros.sql` | Equipo monitorizado, los 4 partes de UCI, las 21 ventanas del informe del experto y los 5 días sospechosos del EDA (sin confirmar) |
 | `03_vistas.sql` | Vistas de consumo para modelado, dashboard y análisis |
 
 Motor: **SQL Server LocalDB** (coste cero, sin permisos de administrador). La base se crea una vez con el primer comando; después, orden de ejecución 01 → 02 → 03. Los tres son reejecutables.
@@ -98,7 +98,7 @@ erDiagram
 
 **Las incidencias llevan `origen` y `confirmada`.** El EDA detectó episodios de carga casi permanente sin parte de mantenimiento asociado, así que la etiqueta documentada es incompleta. Esos episodios se registran con `confirmada = 0` para dejar constancia, pero quedan fuera del entrenamiento: `vw_TelemetriaEtiquetada` filtra por `confirmada = 1`. Su utilidad llega en el análisis de errores, donde permiten distinguir un falso positivo genuino de una avería que nadie documentó.
 
-**Dos etiquetas, en dos columnas.** Además de los cuatro partes de UCI, la tabla carga los 21 fallos que reportó el experto de la operadora (Davari et al., DSAA 2021; ver `docs/papers/davari2021_dsaa.md`), con `origen = 'informe_experto'`. No se mezclan: `vw_TelemetriaEtiquetada` expone `failure` (partes de UCI y confirmaciones del operario) y `failure_expert` (informe del experto) por separado, y el modelo elige con cuál entrenar. La vista usa `OUTER APPLY` / `EXISTS` en lugar de `LEFT JOIN` porque ambas fuentes se solapan en cuatro averías, y un `LEFT JOIN` duplicaría esas filas de telemetría sin avisar.
+**Dos etiquetas, en dos columnas.** Además de los cuatro partes de UCI, la tabla carga los 21 fallos que reportó el experto de la operadora (Davari et al., DSAA 2021; ver `docs/papers/davari2021_dsaa.md`), con `origen = 'informe_experto'`. No se mezclan: `vw_TelemetriaEtiquetada` expone `failure` (partes de UCI y confirmaciones del operario) y `failure_expert` (informe del experto) por separado, y el modelo elige con cuál entrenar. La vista usa `OUTER APPLY` / `EXISTS` en lugar de `LEFT JOIN` porque ambas fuentes se solapan en cuatro averías, y un `LEFT JOIN` duplicaría esas filas de telemetría sin avisar. `vw_CicloTrabajoHorario` tenía ese mismo `LEFT JOIN` y lo tuvo hasta el 24/09/2026: doblaba `muestras` y sesgaba el % en carga en las horas de esas cuatro averías. Corregido de la misma forma.
 
 **Las explicaciones SHAP van en tabla hija, no en una columna JSON.** El dashboard necesita agregar por señal — «qué sensor explica más alertas este mes» — y con JSON habría que abrir documento por documento.
 

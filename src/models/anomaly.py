@@ -25,6 +25,22 @@ abril-julio sería ajustarse al test:
   2008): 256 muestras por árbol.
 - **Misma política de alarma y misma evaluación por episodio** que el modelo
   supervisado, para que la comparación sea directa.
+
+Lo que cambió al evaluar (detalle en `notebooks/05_isolation_forest.ipynb`).
+La lista de arriba es el diseño de partida y se conserva para poder
+reproducirlo, pero dos de sus puntos no sobrevivieron:
+
+- **Variables:** por minuto (`anomaly_features()`) el detector confunde el
+  estado en carga con una anomalía. El diseño final describe la última hora
+  (`hourly_features()`).
+- **Umbral:** con Q3 + 3·IQR a priori, el detector fijo ve 1 de 16 episodios
+  y el deslizante 16 de 16 con 15 falsas alarmas al mes. El umbral final se
+  calibra en abril-mayo con las etiquetas del experto (`calibrate_threshold()`):
+  el detector sigue sin ver averías al entrenar, pero **el umbral sí usa
+  etiquetas**, y así debe declararse.
+
+Resultado: el Isolation Forest no se usa como alarma; el detector principal
+del sistema es el supervisado.
 """
 
 from __future__ import annotations

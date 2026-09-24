@@ -37,6 +37,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from src.config import (
+    ALARM_MERGE_GAP_MINUTES,
+    ALARM_MIN_DURATION_MINUTES,
     EXPERT_COVERAGE,
     EXPERT_FAILURE_WINDOWS,
     FAILURE_WINDOWS,
@@ -56,8 +58,11 @@ _spec = importlib.util.spec_from_file_location(
 exp02 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(exp02)
 
-# Políticas de alarma de la línea base, sin cambios.
-POLITICA_MINUTO = {"merge_gap_minutes": 60, "min_duration_minutes": 15}
+# Políticas de alarma de la línea base, sin cambios. La de minuto es la común
+# del proyecto y se lee de config; la horaria es propia de la desviación
+# bidireccional (experimento 2), que trabaja a resolución de una hora.
+POLITICA_MINUTO = {"merge_gap_minutes": ALARM_MERGE_GAP_MINUTES,
+                   "min_duration_minutes": ALARM_MIN_DURATION_MINUTES}
 POLITICA_HORA = {"merge_gap_minutes": 180, "min_duration_minutes": 60}
 
 # Un episodio del experto se considera "corto" si dura una hora o menos.

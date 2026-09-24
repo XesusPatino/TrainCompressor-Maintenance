@@ -32,7 +32,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
 | Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
 | SHAP sobre ambos modelos | **completado** — [`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb) |
-| Asistente RAG prescriptivo | pendiente |
+| Asistente RAG prescriptivo | **en curso**: plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md); base de conocimiento en borrador en [`docs/rag/`](docs/rag/) |
 | API REST (FastAPI) | pendiente |
 | Dashboard (Streamlit) | pendiente |
 

@@ -143,8 +143,9 @@ GO
 
 /* Partes de mantenimiento e incidencias confirmadas.
 
-   Esta tabla cumple dos funciones: guarda las cuatro incidencias
-   documentadas por el fabricante (que generan la variable objetivo) y
+   Esta tabla cumple dos funciones: guarda las incidencias documentadas
+   por la operadora —los cuatro partes de UCI y los 21 fallos del informe
+   del experto, que generan las dos variables objetivo— y
    recibe las confirmaciones que el operario introduce desde el dashboard,
    cerrando el bucle de retroalimentación. `origen` distingue ambas cosas y
    `confirmada` decide qué entra en el entrenamiento. */

@@ -14,6 +14,12 @@ __pycache__/
 # consultarlos, pero no se publican. Su resumen (.md) sí se versiona.
 docs/papers/*.pdf
 
+# --- Corpus del asistente RAG -------------------------------------------
+# Las fuentes descargadas se quedan en local, tengan la licencia que tengan:
+# el catálogo (docs/rag/fuentes.md) registra de dónde sale cada una, con su
+# licencia, y basta para volver a descargarlas en otro equipo.
+docs/rag/fuentes/
+
 # --- Artefactos generados ------------------------------------------------
 # Modelos, figuras e informes se regeneran ejecutando el codigo.
 artifacts/

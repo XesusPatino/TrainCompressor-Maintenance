@@ -131,6 +131,19 @@ GO
    10 s corresponden 360 muestras por hora, y el registro tiene 331
    interrupciones. Sin ese filtro, una hora con cuatro muestras pesaría lo
    mismo que una completa.
+
+   Corregido el 24/09/2026: la incidencia se resolvía con un LEFT JOIN, que
+   duplicaba cada muestra cubierta a la vez por un parte de UCI y por una
+   ventana del experto (las cuatro averías de UCI). En esas horas `muestras`
+   salía doblada y el % en carga y las medias se sesgaban hacia los minutos
+   de avería. Se resuelve con OUTER APPLY / TOP (1), igual que en
+   vw_TelemetriaEtiquetada: como mucho una fila por muestra.
+
+   El % en carga se divide por las lecturas válidas de `DV_eletric`, no por
+   todas las filas: si la ingesta anula las caídas del bloque digital
+   (`mask_digital_dropouts()` en Python), una lectura nula no debe contar
+   como «en vacío». Con los datos crudos, sin nulos, el resultado es el
+   mismo.
    --------------------------------------------------------------------------- */
 CREATE VIEW dbo.vw_CicloTrabajoHorario
 AS
@@ -138,16 +151,20 @@ SELECT
     t.equipo_id,
     DATEADD(HOUR, DATEDIFF(HOUR, 0, t.fecha_hora), 0)   AS hora,
     COUNT(*)                                            AS muestras,
-    CAST(100.0 * SUM(CAST(t.DV_eletric AS INT)) / COUNT(*)
+    CAST(100.0 * SUM(CAST(t.DV_eletric AS INT))
+         / NULLIF(COUNT(t.DV_eletric), 0)
          AS DECIMAL(5,2))                               AS pct_en_carga,
     CAST(AVG(t.Motor_current) AS DECIMAL(8,4))          AS corriente_media,
     CAST(AVG(t.Oil_temperature) AS DECIMAL(8,4))        AS temp_aceite_media,
-    CAST(MAX(CASE WHEN i.incidencia_id IS NULL THEN 0 ELSE 1 END) AS BIT) AS en_incidencia
+    CAST(MAX(ISNULL(inc.marca, 0)) AS BIT)              AS en_incidencia
 FROM dbo.Telemetria_MES AS t
-LEFT JOIN dbo.Historico_Incidencias AS i
-       ON i.equipo_id  = t.equipo_id
+OUTER APPLY (
+    SELECT TOP (1) 1 AS marca
+    FROM dbo.Historico_Incidencias AS i
+    WHERE i.equipo_id  = t.equipo_id
       AND i.confirmada = 1
       AND t.fecha_hora BETWEEN i.fecha_inicio AND i.fecha_fin
+) AS inc
 GROUP BY t.equipo_id, DATEADD(HOUR, DATEDIFF(HOUR, 0, t.fecha_hora), 0);
 GO
 
