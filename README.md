@@ -32,7 +32,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
 | Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
 | SHAP sobre ambos modelos | **completado** — [`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb) |
-| Asistente RAG prescriptivo | **en curso**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)) y buscadores ([`src/rag/`](src/rag/)) hechos; falta la evaluación. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
+| Asistente RAG prescriptivo | **en curso**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)), buscadores ([`src/rag/`](src/rag/)) y su evaluación con alarmas reales y con 30 preguntas de operario ([`notebooks/07_rag.ipynb`](notebooks/07_rag.ipynb)) hechos; falta la respuesta con plantilla. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
 | API REST (FastAPI) | pendiente |
 | Dashboard (Streamlit) | pendiente |
 
@@ -97,6 +97,17 @@ SHAP reparte cada predicción entre las variables que la producen, y sirve para 
 - **Cada alarma sale con dos o tres motivos físicos**, y los motivos distinguen las dos firmas: ciclo de trabajo y `DV_pressure` en la A, ciclo y corriente en la B. Es la entrada del asistente prescriptivo.
 - **Las falsas alarmas del Isolation Forest en los arranques tienen una causa concreta**: al empezar cada tramo, dos variables de ciclo de una hora trabajan con 15 minutos de historia y hacen que todo arranque parezca anómalo. Queda como primera mejora de las variables.
 
+## El asistente: qué ficha encuentra cada técnica de PLN
+
+El asistente busca en una base de conocimiento de 8 fichas (96 frases, cada una con su fuente) con cuatro técnicas del temario: TF-IDF, un Word2Vec entrenado con las fichas, vectores de palabra preentrenados en español y un Transformer zero-shot ([`notebooks/07_rag.ipynb`](notebooks/07_rag.ipynb)). Se evalúa de dos formas:
+- con las 37 alarmas reales de junio-julio del Random Forest, la regla y el Isolation Forest, descritas con frases fijas a partir de las señales;
+- con 30 preguntas en lenguaje de operario, 5 de ellas sin respuesta en la base.
+
+- **Ningún buscador es fiable con alarmas.** TF-IDF acierta 2 de cada 3 patrones de señales, pero falla los arranques: las frases que dicen que todo está normal tapan la que dice que es un arranque. El Transformer solo acierta cuando la descripción repite el título de la ficha, y las medias de vectores diluyen la única palabra que distingue.
+- **Por eso, ante una alarma, la ficha la eligen las propias señales.** El patrón de señales es transparente y se explica señal por señal; buscar por texto añade un paso que solo puede equivocarse.
+- **La firma B se ve tarde.** A los 15 minutos de la alarma, `TP3` todavía no ha caído y `LPS` no se ha activado. La respuesta a una alarma se actualiza mientras dure.
+- **Con preguntas escritas, ninguno domina.** Los cuatro aciertan a la primera entre el 52 % y el 64 %, y cada uno acierta tipos de pregunta distintos: el Transformer, las de diagnóstico; los vectores preentrenados, las de qué revisar; TF-IDF, las de señales. **TF-IDF pone la ficha correcta entre las tres primeras en el 92 % de las preguntas**, y es el único cuyas puntuaciones permiten, aunque con poco margen, decir «no lo sé».
+
 ## Decisiones metodológicas
 
 - **Split temporal, nunca aleatorio.** Con una muestra cada 10 s, un split aleatorio deja instantes contiguos de la misma incidencia a ambos lados del corte: el modelo memoriza vecinos temporales en lugar de aprender el fallo, y las métricas se disparan a valores irreales.
@@ -115,8 +126,8 @@ TFM_IA/
 │   ├── data/            carga, etiquetado, continuidad temporal, features
 │   ├── models/          supervisado, anomalías, evaluación por episodio y registro de modelos
 │   ├── xai/             explicabilidad (SHAP)
-│   └── rag/             recuperación semántica y generación acotada
-├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías · 06 SHAP
+│   └── rag/             asistente: fichas, preprocesado (spaCy), buscadores y descripción de alarmas
+├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías · 06 SHAP · 07 asistente
 ├── experiments/         pruebas independientes con su veredicto, fuera del pipeline
 ├── sql/                 esquema de SQL Server
 ├── api/                 FastAPI: /predict, /explain, /prescribe
@@ -134,6 +145,6 @@ pip install -r requirements.txt
 jupyter lab notebooks/01_eda.ipynb
 ```
 
-Requiere Python 3.11. **Usar siempre este `.venv`**: las versiones de `requirements.txt` están fijadas porque con otras (pandas 3, scikit-learn 1.9) cambian algunas cifras secundarias de los modelos, y un modelo guardado con una versión de scikit-learn no se carga de forma fiable con otra. Las dependencias de los módulos aún no abordados (RAG, API, dashboard) están declaradas y comentadas en `requirements.txt`: se descomentan al llegar a cada fase para no arrastrar instalaciones pesadas antes de tiempo.
+Requiere Python 3.11. **Usar siempre este `.venv`**: las versiones de `requirements.txt` están fijadas porque con otras (pandas 3, scikit-learn 1.9) cambian algunas cifras secundarias de los modelos, y un modelo guardado con una versión de scikit-learn no se carga de forma fiable con otra. Las dependencias de los módulos aún no abordados (API, dashboard) están declaradas y comentadas en `requirements.txt`: se descomentan al llegar a cada fase para no arrastrar instalaciones pesadas antes de tiempo. En Windows, el código del asistente tiene que importar `src.rag` antes que pandas (ver [`src/rag/__init__.py`](src/rag/__init__.py)).
 
 El dataset debe estar en `../MetroPT3(AirCompressor).csv` respecto a esta carpeta. Se descarga del [repositorio de UCI](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset).

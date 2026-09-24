@@ -12,8 +12,8 @@ Dos pasos:
    «el compresor no para» significa que sigue trabajando, pero spaCy toma
    «para» por la preposición y la quita como palabra vacía.
 2. **Limpieza con spaCy** (`es_core_news_md`): tokenización, sin palabras
-   vacías, puntuación ni números, lematización, minúsculas y sin tildes. Las
-   tildes se quitan porque el operario puede no escribirlas.
+   vacías, puntuación, números ni símbolos sueltos, lematización, minúsculas
+   y sin tildes. Las tildes se quitan porque el operario puede no escribirlas.
 """
 
 from __future__ import annotations
@@ -33,11 +33,19 @@ MODELO_SPACY = "es_core_news_md"
 # cada una evita que la limpieza cambie el sentido o une dos formas de decir
 # lo mismo que aparecen en las fichas y en las preguntas.
 EXPRESIONES = {
+    # Las comillas invertidas de Markdown (`LPS`) son formato, no texto.
+    r"`": "",
+    # Fechas y horas (23/03/2022, 15:00): son números, pero spaCy no las
+    # reconoce como tales y quedarían como palabras.
+    r"\b\d{1,4}(?:[/:]\d{1,4})+\b": "",
     # «No para», «no deja de trabajar»: spaCy quitaría «para» y «no».
     r"\bno (para|paraba|paró|deja de (trabajar|comprimir|funcionar))\b": "carga continua",
     r"\bsin parar\b": "carga continua",
     # El presostato de baja es la señal LPS.
     r"\bpresostato de baja( presi[oó]n)?\b": "LPS",
+    # Las dos firmas de avería del proyecto: sin unirlas, la «A» se quitaría
+    # como preposición y «firma A» quedaría en «firma».
+    r"\bfirma ([AB])\b": r"firma_\1",
 }
 
 
@@ -68,11 +76,19 @@ def sin_tildes(palabra: str) -> str:
 
 
 def _es_util(token) -> bool:
-    return not (token.is_stop or token.is_punct or token.is_space or token.like_num)
+    """Palabra con contenido: ni vacía, ni puntuación, ni número, ni un símbolo suelto (°, >, =)."""
+    return not (token.is_stop or token.is_punct or token.is_space or token.like_num
+                or not any(c.isalnum() for c in token.text))
 
 
 def _lemas(doc) -> str:
-    return " ".join(sin_tildes(t.lemma_.lower()) for t in doc if _es_util(t))
+    palabras = []
+    for t in doc:
+        if _es_util(t):
+            # Un verbo con pronombre pegado («repararlo») da el lema «reparar él»:
+            # se queda solo el verbo.
+            palabras.append((sin_tildes(t.lemma_.lower()).split() or [t.lower_])[0])
+    return " ".join(palabras)
 
 
 def limpiar(texto: str) -> str:

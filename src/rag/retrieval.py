@@ -24,16 +24,20 @@ Uso común:
 from __future__ import annotations
 
 import hashlib
+import re
 
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from src.config import RANDOM_SEED
+from src.config import DOCS_DIR, RANDOM_SEED
 from src.rag.preprocess import limpiar, limpiar_lista, vector_spacy
 
 MODELO_ZERO_SHOT = "Recognai/bert-base-spanish-wwm-cased-xnli"
+
+# Preguntas de evaluación que escribe el autor antes de ver el sistema.
+PREGUNTAS_AUTOR = DOCS_DIR / "rag" / "evaluacion" / "preguntas_autor.md"
 
 
 def _por_ficha(similitudes, fichas) -> pd.Series:
@@ -174,13 +178,16 @@ def posicion(ranking: pd.Series, esperadas) -> float:
     return np.nan
 
 
-def evaluar(buscador, preguntas: pd.DataFrame) -> pd.DataFrame:
+def evaluar(buscador, preguntas: pd.DataFrame, candidatas=None) -> pd.DataFrame:
     """Posición de la ficha correcta y puntuación máxima para cada pregunta.
 
     Args:
         buscador: un buscador ya ajustado.
         preguntas: con columnas `pregunta` y `esperadas` (lista de fichas
             correctas; vacía si la pregunta está fuera de alcance).
+        candidatas: fichas entre las que se elige; `None` son todas. Ante
+            una alarma se busca solo entre las de diagnóstico (F1-F7): el
+            glosario de señales no dice qué le pasa a la unidad.
 
     Returns:
         La tabla de preguntas con `primera` (ficha en primer puesto),
@@ -189,8 +196,58 @@ def evaluar(buscador, preguntas: pd.DataFrame) -> pd.DataFrame:
     filas = []
     for p in preguntas.itertuples():
         ranking = buscador.puntuar_fichas(p.pregunta)
+        if candidatas is not None:
+            ranking = ranking[ranking.index.isin(candidatas)]
         puesto = posicion(ranking, p.esperadas)
         filas.append({"primera": ranking.index[0], "puntuacion": ranking.iloc[0],
                       "posicion": puesto, "acierto@1": puesto == 1,
                       "acierto@3": puesto <= 3})
     return pd.concat([preguntas.reset_index(drop=True), pd.DataFrame(filas)], axis=1)
+
+
+def leer_preguntas(ruta=PREGUNTAS_AUTOR) -> pd.DataFrame:
+    """Las preguntas del autor, de la tabla de `preguntas_autor.md`.
+
+    Las filas sin pregunta se ignoran: la plantilla trae filas vacías.
+
+    Returns:
+        Una fila por pregunta, con `id`, `tipo`, `pregunta`, `esperadas`
+        (lista de fichas; vacía si es «ninguna», fuera de alcance) y `nota`.
+
+    Raises:
+        ValueError: si alguna pregunta no dice qué ficha debería salir.
+    """
+    filas, errores = [], []
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        celdas = [c.strip() for c in linea.strip().strip("|").split("|")]
+        if len(celdas) != 5 or not re.fullmatch(r"P\d+", celdas[0]) or not celdas[2]:
+            continue
+        id_, tipo, pregunta, fichas, nota = celdas
+        esperadas = re.findall(r"F\d", fichas.upper())
+        if not esperadas and fichas.lower() != "ninguna":
+            errores.append(f"{id_}: falta la ficha correcta (o «ninguna»)")
+        filas.append({"id": id_, "tipo": tipo, "pregunta": pregunta,
+                      "esperadas": esperadas, "nota": nota})
+    if errores:
+        raise ValueError("; ".join(errores))
+    return pd.DataFrame(filas, columns=["id", "tipo", "pregunta", "esperadas", "nota"])
+
+
+def elegir_umbral(puntuaciones, en_alcance) -> float:
+    """Umbral de «no lo sé»: por debajo, el asistente no responde.
+
+    Se prueban como umbral las propias puntuaciones y se elige el que acierta
+    más decisiones «responder / no lo sé», dando el mismo peso a las
+    preguntas en alcance que a las de fuera (exactitud equilibrada): las de
+    fuera son pocas, y sin ese peso el mejor umbral sería no negarse nunca.
+    """
+    puntuaciones, en_alcance = np.asarray(puntuaciones), np.asarray(en_alcance, dtype=bool)
+    if en_alcance.all() or not en_alcance.any():
+        raise ValueError("Hacen falta preguntas en alcance y fuera de alcance para elegir el umbral")
+    mejor, umbral = -1.0, 0.0
+    for candidato in np.sort(puntuaciones):
+        responde = puntuaciones >= candidato
+        equilibrada = (responde[en_alcance].mean() + (~responde[~en_alcance]).mean()) / 2
+        if equilibrada > mejor:
+            mejor, umbral = equilibrada, float(candidato)
+    return umbral

@@ -48,7 +48,7 @@ Se dejan fuera, a propósito:
 
 ## Evaluación (fijada antes de escribir el notebook)
 
-- **Preguntas del autor** (`docs/rag/evaluacion/preguntas_autor.md`): las escribe antes de ver el sistema, con la ficha que debería salir. Incluyen preguntas fuera de alcance.
+- **Preguntas del operario** (`docs/rag/evaluacion/preguntas_autor.md`): cada una con la ficha que debería salir, e incluyen preguntas fuera de alcance. Iba a escribirlas el autor. El 24/09 decidió que las redactara Claude con lenguaje coloquial de operario, y se fijaron antes de ejecutar los buscadores con ellas.
 - **Alarmas reales:** las 8 del Random Forest en junio-julio, más falsas alarmas de la regla y del Isolation Forest. La ficha esperada sale de lo que se ve en las señales:
 
   | Lo que se ve | Ficha esperada |
@@ -63,15 +63,45 @@ Se dejan fuera, a propósito:
   - acierto entre los tres primeros (acierto@3);
   - % de preguntas fuera de alcance a las que responde «no lo sé». El umbral de «no lo sé» se fija con una parte de las preguntas y se evalúa con el resto.
 
+Al escribir el notebook se concretó la evaluación con alarmas, antes de ejecutar los buscadores:
+- se miran los primeros 15 minutos de cada alarma (los de `explain_alarm()`), descritos con frases fijas (`src/rag/alarm.py`);
+- dos patrones más: carga sin firma → F7, y válvula en carga con el motor en vacío → F5;
+- se busca solo entre F1 y F7, porque el glosario no dice qué le pasa a la unidad.
+
+## Resultados (`notebooks/07_rag.ipynb`, 24/09)
+
+**Con alarmas:**
+- 37 alarmas de junio-julio, que dan solo 11 descripciones distintas (los 21 arranques, la misma).
+- **Ningún buscador es fiable con alarmas.**
+  - TF-IDF es el mejor por patrón, con un 67 %, pero falla los 21 arranques.
+  - El zero-shot acierta solo lo que repite el título de la ficha (arranques, motor sin carga).
+  - Las medias de vectores quedan en el 40-45 %.
+- Describir solo lo anómalo arregla los arranques en TF-IDF, pero rompe la firma A. Fue una prueba a posteriori y no se adopta.
+- A los 15 minutos, las alarmas de firma B todavía no muestran la firma. Con la alarma entera, sí.
+
+**Con 30 preguntas de operario (25 con respuesta y 5 fuera de alcance):**
+- **Ninguno domina.** Acierto@1 entre el 52 % y el 64 %: la diferencia son 3 preguntas.
+- **TF-IDF pone una ficha correcta entre las tres primeras en el 92 % de las preguntas**, el que más.
+- Cada buscador acierta tipos distintos:
+  - TF-IDF, las preguntas sobre señales y las de falsas alarmas;
+  - el zero-shot, las de diagnóstico;
+  - los vectores preentrenados, las de acción.
+- **«No lo sé»:** solo en TF-IDF se separan algo las puntuaciones de las preguntas con y sin respuesta (0,43 frente a 0,32). Con 5 preguntas fuera de alcance, el umbral es orientativo.
+
+## Bloque 5: la respuesta
+
+- **Ante una alarma, la ficha la elige el patrón de señales** (`patron()`), que es transparente. La búsqueda por texto no aporta nada ahí. La respuesta se actualiza mientras dure la alarma. *Aprobado por el autor el 24/09.*
+- **Ante una pregunta escrita, TF-IDF.** Se enseñan las tres primeras fichas como «compatibles» y se usa un umbral de «no lo sé» de 0,36 como punto de partida. Es la propuesta, pendiente de que el autor la confirme.
+
 ## Bloques
 
 | Bloque | Qué | Estado |
 |---|---|---|
 | 1 | Base de conocimiento simplificada, con recomendaciones de los manuales | Hecho el 24/09. **Falta la revisión del autor** |
 | 2 | Preprocesado y los cuatro buscadores | Hecho el 24/09 |
-| 3 | Preguntas de evaluación | Las escribe el autor |
-| 4 | Comparativa y evaluación en `notebooks/07_rag.ipynb` | Cuando estén las preguntas |
-| 5 | Respuesta con plantilla a partir de una alarma, conectada con `explain_alarm()` | Pendiente |
+| 3 | Preguntas de evaluación | Hecho el 24/09: 30 preguntas de operario, redactadas por Claude a petición del autor |
+| 4 | Comparativa y evaluación en `notebooks/07_rag.ipynb` | Hecho el 24/09, con alarmas y con preguntas |
+| 5 | Respuesta con plantilla, a una alarma (patrón de señales y `explain_alarm()`) y a una pregunta (buscador) | **Siguiente.** Aprobado el camino de las alarmas; falta confirmar el buscador de las preguntas |
 | 6 | Carga a SQL (`Base_Conocimiento_RAG`, `Fragmentos_RAG`) | Con la base de datos (paso 4) |
 
 ## Decisiones del autor (24/09/2026)
@@ -80,3 +110,5 @@ Se dejan fuera, a propósito:
 - Comparar buscadores del temario, incluido un Transformer zero-shot.
 - Respuesta con plantilla fija, sin modelo generativo.
 - Recomendaciones sacadas de manuales públicos, citadas y revisadas por el autor.
+- Las preguntas de evaluación las redacta Claude con lenguaje coloquial de operario.
+- Ante una alarma, la ficha la elige el patrón de señales, y la respuesta se actualiza mientras dure la alarma.
