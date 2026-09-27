@@ -106,7 +106,7 @@ Al escribir el notebook se concretó la evaluación con alarmas, antes de ejecut
 | 3 | Preguntas de evaluación | Hecho el 24/09: 30 preguntas de operario, redactadas por Claude a petición del autor |
 | 4 | Comparativa y evaluación en `notebooks/07_rag.ipynb` | Hecho el 24/09, con alarmas y con preguntas |
 | 5 | Respuesta con plantilla, a una alarma (patrón de señales y `explain_alarm()`) y a una pregunta (TF-IDF) | Hecho el 25/09: `src/rag/answer.py` y `notebooks/08_asistente.ipynb` |
-| 6 | Carga a SQL (`Base_Conocimiento_RAG`, `Fragmentos_RAG`) | Con la base de datos (paso 4) |
+| 6 | Carga a SQL (`Base_Conocimiento_RAG`, `Fragmentos_RAG`) | Hecho el 27/09: `python -m src.rag.to_sql` (8 fichas, 96 fragmentos) |
 
 ## Decisiones del autor (24/09/2026)
 

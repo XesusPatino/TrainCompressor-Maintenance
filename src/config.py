@@ -10,6 +10,7 @@ Las descripciones de las señales son traducción fiel de
 `docs/Data Description_Metro.pdf`, fuente de verdad del dataset.
 """
 
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -324,3 +325,18 @@ SUPERVISED_SPLIT_DATE = "2020-06-01"
 ANOMALY_TRAIN_END = "2020-03-01"
 
 RANDOM_SEED = 42
+
+# ---------------------------------------------------------------------------
+# Base de datos (SQL Server)
+# ---------------------------------------------------------------------------
+# Cada portátil tiene su propia instancia, y no se sincronizan: la base se
+# regenera con los scripts de sql/ y `python -m src.data.ingest_sql`. Los
+# valores por defecto son los del portátil personal (SQL Server 2025 Express
+# y ODBC Driver 18). En el de trabajo se cambian con variables de entorno:
+#   TFM_DB_SERVER=(localdb)\MSSQLLocalDB
+#   TFM_DB_DRIVER=ODBC Driver 17 for SQL Server
+DB_SERVER = os.environ.get("TFM_DB_SERVER", r"localhost\SQLEXPRESS")
+DB_DRIVER = os.environ.get("TFM_DB_DRIVER", "ODBC Driver 18 for SQL Server")
+DB_NAME = "TFM_MetroPT"
+SQL_DIR = PROJECT_ROOT / "sql"
+EQUIPO_CODIGO = "APU-METRO-01"   # el equipo que da de alta sql/02_datos_maestros.sql

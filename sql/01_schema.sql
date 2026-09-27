@@ -225,6 +225,20 @@ CREATE TABLE dbo.Modelos
     split_tipo          NVARCHAR(20)    NOT NULL CONSTRAINT DF_Modelos_split DEFAULT N'temporal',
     split_fecha_corte   DATETIME2(0)    NULL,
 
+    -- Con qué etiqueta y con qué datos se entrenó. El proyecto tiene dos
+    -- etiquetas (partes de UCI e informe del experto): sin esta columna no se
+    -- sabe qué aprendió el modelo.
+    etiqueta            NVARCHAR(200)   NULL,
+    periodo_inicio      DATETIME2(0)    NULL,   -- inicio del entrenamiento
+    periodo_fin         DATETIME2(0)    NULL,   -- fin del entrenamiento (excluido)
+
+    -- Cómo se decide la alarma: el umbral y la política de alarma
+    -- (ALARM_MERGE_GAP_MINUTES y ALARM_MIN_DURATION_MINUTES de src/config.py).
+    umbral              DECIMAL(9,6)    NULL,
+    alarma_hueco_min    INT             NULL,   -- un hueco más corto no rompe la alarma
+    alarma_duracion_min INT             NULL,   -- una alarma más corta se descarta
+
+    variables           NVARCHAR(MAX)   NULL,       -- JSON: variables de entrada, en su orden
     metricas            NVARCHAR(MAX)   NULL,       -- JSON: roc_auc, f1, matriz de confusión
     ruta_artefacto      NVARCHAR(300)   NULL,       -- .joblib en artifacts/models/
     activo              BIT             NOT NULL CONSTRAINT DF_Modelos_activo DEFAULT 0,
@@ -233,7 +247,8 @@ CREATE TABLE dbo.Modelos
     CONSTRAINT UQ_Modelos_nombre_version UNIQUE (nombre, version),
     CONSTRAINT CK_Modelos_tipo  CHECK (tipo_modelo IN (N'supervisado', N'anomalia')),
     CONSTRAINT CK_Modelos_split CHECK (split_tipo IN (N'temporal', N'aleatorio')),
-    CONSTRAINT CK_Modelos_metricas_json CHECK (metricas IS NULL OR ISJSON(metricas) = 1)
+    CONSTRAINT CK_Modelos_metricas_json CHECK (metricas IS NULL OR ISJSON(metricas) = 1),
+    CONSTRAINT CK_Modelos_variables_json CHECK (variables IS NULL OR ISJSON(variables) = 1)
 );
 GO
 

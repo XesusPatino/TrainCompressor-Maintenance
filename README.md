@@ -19,14 +19,14 @@ Tres capas encadenadas:
 | Explicativa | atribuye la predicción a señales concretas | SHAP |
 | Prescriptiva | recomienda qué comprobar, con sus fuentes | RAG (spaCy, TF-IDF, Word2Vec, Transformer zero-shot) |
 
-Todo ello expuesto por una API REST y consumido desde un dashboard, con las predicciones persistidas en SQL Server (LocalDB en desarrollo) para trazabilidad y auditoría.
+Todo ello expuesto por una API REST y consumido desde un dashboard, con las predicciones persistidas en SQL Server (Express o LocalDB, gratuitos, en local) para trazabilidad y auditoría.
 
 ## Estado del proyecto
 
 | Módulo | Estado |
 |---|---|
 | EDA y caracterización del dataset | **completado** — [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) |
-| Base de datos (SQL Server) | esquema **escrito** — [`sql/`](sql/); pendiente de ejecutar sobre SQL Server LocalDB e ingesta |
+| Base de datos (SQL Server) | **completado**: esquema ([`sql/`](sql/)) y carga ([`src/data/ingest_sql.py`](src/data/ingest_sql.py)) en SQL Server 2025 Express, verificada contra el código |
 | Variables derivadas (ciclo de trabajo) | **completado** — [`notebooks/02_features.ipynb`](notebooks/02_features.ipynb) |
 | EDA de las 21 ventanas del experto | **completado** — [`notebooks/03_eda_incidencias.ipynb`](notebooks/03_eda_incidencias.ipynb) |
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |

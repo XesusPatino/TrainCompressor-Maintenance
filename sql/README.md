@@ -10,14 +10,27 @@ Modelo de datos del sistema. Persiste la telemetría del compresor, los partes d
 | `02_datos_maestros.sql` | Equipo monitorizado, los 4 partes de UCI, las 21 ventanas del informe del experto y los 5 días sospechosos del EDA (sin confirmar) |
 | `03_vistas.sql` | Vistas de consumo para modelado, dashboard y análisis |
 
-Motor: **SQL Server LocalDB** (coste cero, sin permisos de administrador). La base se crea una vez con el primer comando; después, orden de ejecución 01 → 02 → 03. Los tres son reejecutables.
+Motor: **SQL Server**, gratis y en local. En el portátil personal, SQL Server 2025 Express (`localhost\SQLEXPRESS`); en el de trabajo, LocalDB (`(localdb)\MSSQLLocalDB`). Es el mismo motor y el mismo T-SQL.
+
+## Montar la base
+
+Desde la raíz del proyecto, en PowerShell o en un terminal normal:
 
 ```bash
-sqlcmd -S "(localdb)\MSSQLLocalDB" -Q "CREATE DATABASE TFM_MetroPT"
-sqlcmd -S "(localdb)\MSSQLLocalDB" -d TFM_MetroPT -i sql/01_schema.sql -i sql/02_datos_maestros.sql -i sql/03_vistas.sql
+.venv/Scripts/python -m src.data.ingest_sql
 ```
 
-La telemetría (1,5 millones de filas) no se carga desde SQL: se ingiere por lotes desde Python, junto con el módulo de API.
+```bash
+.venv/Scripts/python -m src.rag.to_sql
+```
+
+- **El primero** crea la base `TFM_MetroPT` si no existe y ejecuta los tres scripts (01 → 02 → 03). Después carga las 1,5 millones de lecturas del CSV en `Telemetria_MES` y da de alta los modelos de `artifacts/models/`. Tarda un minuto.
+- **El segundo** carga las fichas del asistente.
+- **Los dos se pueden repetir:** `01_schema.sql` borra y recrea las tablas.
+
+El servidor y el driver ODBC se leen de `src/config.py`. En el portátil de trabajo se cambian con las variables de entorno `TFM_DB_SERVER` y `TFM_DB_DRIVER`.
+
+**Para mirar la base:** SSMS o DBeaver. Servidor `localhost\SQLEXPRESS`, autenticación de Windows, y marcar «Confiar en el certificado del servidor».
 
 ## Modelo de datos
 
@@ -105,7 +118,7 @@ erDiagram
 
 **Cada explicación se guarda por señal física (`grupo`), no por variable.** Añadido en el paso 8 (`notebooks/06_shap.ipynb`): variables de la misma señal, como `DV_pressure` y `DV_pressure_vs_base`, se reparten el mérito de forma arbitraria, y por variables una alarma se explicaría con dos puestos que dicen lo mismo. Cada fila guarda el grupo, su variable principal (`senal`) con su valor, y la contribución del grupo entero. `vw_ImportanciaSenales` agrega por `grupo`.
 
-**La tabla `Modelos` no es opcional.** Una predicción guardada sin saber qué modelo, con qué datos y con qué corte temporal se entrenó no es trazable, y una recomendación de mantenimiento que no se puede reconstruir no sirve para nada. Por eso `split_tipo` y `split_fecha_corte` son columnas propias y no un campo suelto dentro del JSON de métricas: son la decisión metodológica central del proyecto.
+**La tabla `Modelos` no es opcional.** Una predicción guardada sin saber qué modelo, con qué datos y con qué corte temporal se entrenó no es trazable, y una recomendación de mantenimiento que no se puede reconstruir no sirve para nada. Por eso `split_tipo` y `split_fecha_corte` son columnas propias y no un campo suelto dentro del JSON de métricas: son la decisión metodológica central del proyecto. Desde el 27/09/2026 también tienen columna propia la etiqueta con la que se entrenó (el proyecto tiene dos), el periodo de entrenamiento, el umbral, la política de alarma y las variables de entrada. Dar de alta un modelo es copiar los metadatos de su `.joblib` (`registrar_modelo()` en `src/data/ingest_sql.py`).
 
 **El texto del asistente vive en SQL y no hay índice vectorial.** `Base_Conocimiento_RAG` guarda una fila por ficha (código F1-F8, tipo, señales y si el autor la ha revisado), y `Fragmentos_RAG` una por frase, con su sección y sus fuentes (`docs/rag/fuentes.md`). Es el texto auditable de cada respuesta. El buscador (TF-IDF) no se guarda: se reconstruye en memoria desde los fragmentos al arrancar el asistente, en menos de un segundo. *Hasta el 25/09/2026 estas tablas preveían un almacén vectorial (`vector_id`, `embedding`) que el proyecto descartó, y unas categorías que no eran las de las fichas: se corrigió antes de ejecutar el esquema.*
 
@@ -117,17 +130,16 @@ Con 1,5 millones de filas por equipo y siete meses, una tabla sin particionar es
 
 Los scripts están verificados sintácticamente lote a lote (28 de 29 lotes parsean limpios con `sqlglot`; el restante usa `IF ... BEGIN ... END`, que ese analizador no soporta pero es T-SQL correcto). También está verificado por script que **los 15 nombres de columna de sensor coinciden exactamente** con `src/config.py` y que la vista `vw_TelemetriaEtiquetada` expone las quince. Las 21 ventanas del experto de `02_datos_maestros.sql` coinciden fila a fila con `EXPERT_FAILURE_WINDOWS` de `src/config.py`.
 
-**No se han ejecutado todavía contra una instancia real.** Estado de cada equipo (comprobado el 18/09/2026):
+**Ejecutados contra una instancia real el 27/09/2026**, en SQL Server 2025 Express: los 29 lotes, sin errores. La base se comprobó contra el código:
+- 1.516.948 lecturas y la misma suma de `TP2`;
+- 29.954 minutos de fuga con la etiqueta de UCI y 48.621 con la del experto, contados desde `vw_TelemetriaEtiquetada`;
+- 10.226 muestras con las digitales anuladas, las caídas del bloque de adquisición.
 
-| Equipo | LocalDB | `sqlcmd` | Driver ODBC para Python |
+| Equipo | Motor | Herramienta | Driver ODBC para Python |
 |---|---|---|---|
-| Portátil de trabajo | sí (`MSSQLLocalDB`) | sí | ODBC Driver 17 |
-| Portátil personal | **no** | **no** | solo el driver `SQL Server` genérico de Windows |
+| Portátil personal | SQL Server 2025 Express (`localhost\SQLEXPRESS`) | SSMS 22 | ODBC Driver 18 |
+| Portátil de trabajo | LocalDB (`MSSQLLocalDB`) | — | ODBC Driver 17 |
 
-El plan es montar la base primero en el portátil personal, así que ahí hace falta instalar antes (todo gratuito; los instaladores piden permisos de administrador, que en un equipo propio no deberían ser problema):
+Los tres programas del portátil personal son gratuitos y los instaló el autor. El driver genérico `SQL Server` que trae Windows no sirve: es anterior a SQL Server 2008 y devuelve `DATETIME2` como texto.
 
-- **SQL Server Express LocalDB**, desde el instalador de SQL Server Express, opción *Download Media → LocalDB*.
-- **`sqlcmd`**, que viene con las *Command Line Utilities* de SQL Server.
-- **ODBC Driver 17 o 18 for SQL Server**, para `pyodbc`. El driver genérico `SQL Server` que trae Windows es anterior a SQL Server 2008 y devuelve `DATETIME2` —el tipo de todas las marcas temporales del esquema— como texto, no como fecha.
-
-El módulo de ingesta deberá leer el nombre del driver de la configuración, no fijarlo en el código: los dos portátiles pueden acabar con versiones distintas.
+**En Windows, importar `src` antes que pandas.** pyarrow, que carga pandas, trae una `msvcp140.dll` antigua con la que el driver ODBC 18 falla («The driver did not supply an error!»). `src/__init__.py` carga antes la del sistema.
