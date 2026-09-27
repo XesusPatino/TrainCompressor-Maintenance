@@ -32,7 +32,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Modelo supervisado binario (comparativa de algoritmos) | **completado** — [`notebooks/04_modelo_supervisado.ipynb`](notebooks/04_modelo_supervisado.ipynb) |
 | Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
 | SHAP sobre ambos modelos | **completado** — [`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb) |
-| Asistente RAG prescriptivo | **en curso**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)), buscadores ([`src/rag/`](src/rag/)) y su evaluación con alarmas reales y con 30 preguntas de operario ([`notebooks/07_rag.ipynb`](notebooks/07_rag.ipynb)) hechos; falta la respuesta con plantilla. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
+| Asistente RAG prescriptivo | **completado**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)), buscadores y su evaluación ([`notebooks/07_rag.ipynb`](notebooks/07_rag.ipynb)) y respuesta con plantilla ([`notebooks/08_asistente.ipynb`](notebooks/08_asistente.ipynb)). Queda la revisión técnica de las fichas por el autor. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
 | API REST (FastAPI) | pendiente |
 | Dashboard (Streamlit) | pendiente |
 
@@ -106,7 +106,13 @@ El asistente busca en una base de conocimiento de 8 fichas (96 frases, cada una 
 - **Ningún buscador es fiable con alarmas.** TF-IDF acierta 2 de cada 3 patrones de señales, pero falla los arranques: las frases que dicen que todo está normal tapan la que dice que es un arranque. El Transformer solo acierta cuando la descripción repite el título de la ficha, y las medias de vectores diluyen la única palabra que distingue.
 - **Por eso, ante una alarma, la ficha la eligen las propias señales.** El patrón de señales es transparente y se explica señal por señal; buscar por texto añade un paso que solo puede equivocarse.
 - **La firma B se ve tarde.** A los 15 minutos de la alarma, `TP3` todavía no ha caído y `LPS` no se ha activado. La respuesta a una alarma se actualiza mientras dure.
-- **Con preguntas escritas, ninguno domina.** Los cuatro aciertan a la primera entre el 52 % y el 64 %, y cada uno acierta tipos de pregunta distintos: el Transformer, las de diagnóstico; los vectores preentrenados, las de qué revisar; TF-IDF, las de señales. **TF-IDF pone la ficha correcta entre las tres primeras en el 92 % de las preguntas**, y es el único cuyas puntuaciones permiten, aunque con poco margen, decir «no lo sé».
+- **Con preguntas escritas, ninguno domina.** Los cuatro aciertan a la primera entre el 52 % y el 64 %, y cada uno acierta tipos de pregunta distintos: el Transformer, las de diagnóstico; los vectores preentrenados, las de qué revisar; TF-IDF, las de señales. **TF-IDF pone la ficha correcta entre las tres primeras en el 92 % de las preguntas**, y es el único cuyas puntuaciones permiten, aunque con poco margen, decir «no lo sé». Es el que usa el asistente para las preguntas.
+
+**La respuesta** ([`notebooks/08_asistente.ipynb`](notebooks/08_asistente.ipynb), [`src/rag/answer.py`](src/rag/answer.py)) sigue siempre la misma plantilla:
+- **Ante una alarma:** qué se ve en las señales, por qué ha saltado (SHAP), con qué es compatible, qué comprobar, qué gravedad tiene y de dónde sale cada frase.
+- **Ante una pregunta:** las tres fichas más parecidas, cada una con su frase más parecida y las palabras en común, o «no lo sé».
+
+Con las alarmas reales, las 6 de firma A se reconocen desde el minuto 15, y las 2 de firma B, a los 30 y a los 165 minutos, gracias a que la respuesta se actualiza. Con las preguntas, cuando responde, enseña una ficha correcta 17 de 18 veces; a cambio, se calla en 7 de las 25 que tenían respuesta.
 
 ## Decisiones metodológicas
 
@@ -126,8 +132,8 @@ TFM_IA/
 │   ├── data/            carga, etiquetado, continuidad temporal, features
 │   ├── models/          supervisado, anomalías, evaluación por episodio y registro de modelos
 │   ├── xai/             explicabilidad (SHAP)
-│   └── rag/             asistente: fichas, preprocesado (spaCy), buscadores y descripción de alarmas
-├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías · 06 SHAP · 07 asistente
+│   └── rag/             asistente: fichas, preprocesado (spaCy), buscadores, alarmas y respuesta
+├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías · 06 SHAP · 07 buscadores · 08 asistente
 ├── experiments/         pruebas independientes con su veredicto, fuera del pipeline
 ├── sql/                 esquema de SQL Server
 ├── api/                 FastAPI: /predict, /explain, /prescribe

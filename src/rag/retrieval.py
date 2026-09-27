@@ -52,14 +52,20 @@ class BuscadorTFIDF:
     nombre = "TF-IDF"
 
     def ajustar(self, fragmentos: pd.DataFrame):
+        self.fragmentos = fragmentos.reset_index(drop=True)
         self.fichas = fragmentos["ficha"].to_numpy()
+        self.limpios = limpiar_lista(fragmentos["texto"])
         self.vectorizador = TfidfVectorizer()
-        self.matriz = self.vectorizador.fit_transform(limpiar_lista(fragmentos["texto"]))
+        self.matriz = self.vectorizador.fit_transform(self.limpios)
         return self
 
-    def puntuar_fichas(self, pregunta: str) -> pd.Series:
+    def similitudes(self, pregunta: str) -> np.ndarray:
+        """Similitud del coseno de la pregunta con cada fragmento."""
         vector = self.vectorizador.transform([limpiar(pregunta)])
-        return _por_ficha(cosine_similarity(vector, self.matriz)[0], self.fichas)
+        return cosine_similarity(vector, self.matriz)[0]
+
+    def puntuar_fichas(self, pregunta: str) -> pd.Series:
+        return _por_ficha(self.similitudes(pregunta), self.fichas)
 
 
 def _hash_estable(texto: str) -> int:

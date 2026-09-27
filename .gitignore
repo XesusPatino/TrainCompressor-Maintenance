@@ -20,6 +20,12 @@ docs/papers/*.pdf
 # licencia, y basta para volver a descargarlas en otro equipo.
 docs/rag/fuentes/
 
+# --- Base de datos ---------------------------------------------------------
+# LocalDB crea sus ficheros fuera del proyecto; esto es solo una red de
+# seguridad para que nunca acaben en git (ni en OneDrive, ver CLAUDE.md).
+*.mdf
+*.ldf
+
 # --- Artefactos generados ------------------------------------------------
 # Modelos, figuras e informes se regeneran ejecutando el codigo.
 artifacts/

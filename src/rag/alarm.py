@@ -65,6 +65,8 @@ def estado_senales(tabla: pd.DataFrame, alarma,
              else fin + pd.Timedelta(minutes=1))
     ts = tabla[TIMESTAMP_COL]
     x = tabla[(ts >= inicio) & (ts < hasta)]
+    if x.empty:
+        raise ValueError(f"No hay datos de señales entre {inicio} y {hasta}")
     en_carga = x[x["DV_eletric"] > 0.5]
     pct = 100 * len(en_carga) / len(x)
 

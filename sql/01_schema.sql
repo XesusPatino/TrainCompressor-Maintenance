@@ -324,63 +324,60 @@ CREATE NONCLUSTERED INDEX IX_Explicaciones_grupo
 GO
 
 
-/* Base de conocimiento del asistente prescriptivo.
+/* Base de conocimiento del asistente prescriptivo: una fila por ficha.
 
-   Documentos canónicos de mantenimiento de sistemas de aire comprimido. El
-   dataset solo documenta un tipo de avería, así que esta base se nutre
-   además de conocimiento genuino de mantenimiento (filtros, válvulas,
-   purgas, nivel de aceite) — sin eso, el módulo RAG no tendría nada que
-   recuperar más allá de cuatro partes idénticos. */
+   Las fichas se escriben en Markdown (docs/rag/fichas/, versionadas en git)
+   y se cargan aquí; F8, el glosario de señales, se genera desde
+   src/config.py. El dataset solo documenta un tipo de avería, así que las
+   fichas se apoyan además en manuales de mantenimiento de aire comprimido,
+   citados frase a frase (src/rag/plan_rag.md). `revisada` indica si el autor
+   ha dado el visto bueno técnico a la ficha: la respuesta del asistente lo
+   avisa mientras no. */
 CREATE TABLE dbo.Base_Conocimiento_RAG
 (
     documento_id        INT             IDENTITY(1,1) NOT NULL,
+    codigo              NVARCHAR(10)    NOT NULL,   -- F1 ... F8
     titulo              NVARCHAR(200)   NOT NULL,
-    categoria           NVARCHAR(50)    NOT NULL,
-    contenido           NVARCHAR(MAX)   NOT NULL,
-    tipo_fallo          NVARCHAR(50)    NULL,       -- avería a la que aplica
-    senales_relacionadas NVARCHAR(200)  NULL,       -- lista separada por comas
-    fuente              NVARCHAR(200)   NULL,       -- procedencia, para citarla
+    tipo                NVARCHAR(20)    NOT NULL,
+    senales_relacionadas NVARCHAR(300)  NULL,       -- lista separada por comas
+    revisada            BIT             NOT NULL CONSTRAINT DF_Conocimiento_revisada DEFAULT 0,
     fecha_alta          DATETIME2(0)    NOT NULL CONSTRAINT DF_Conocimiento_fecha DEFAULT SYSUTCDATETIME(),
     activo              BIT             NOT NULL CONSTRAINT DF_Conocimiento_activo DEFAULT 1,
 
     CONSTRAINT PK_Base_Conocimiento_RAG PRIMARY KEY CLUSTERED (documento_id),
-    CONSTRAINT CK_Conocimiento_categoria CHECK (categoria IN (
-        N'fugas_aire', N'filtros', N'valvulas', N'purgas_secadores',
-        N'lubricacion', N'motor', N'procedimiento_general'))
+    CONSTRAINT UQ_Conocimiento_codigo UNIQUE (codigo),
+    CONSTRAINT CK_Conocimiento_tipo CHECK (tipo IN (
+        N'averia', N'no_averia', N'sin_explicar', N'glosario'))
 );
 GO
 
 
-/* Fragmentos indexados para la recuperación semántica.
+/* Fragmentos de las fichas: una fila por frase, con sus fuentes.
 
-   El texto canónico vive en SQL Server, que es la fuente de verdad
-   auditable; el índice vectorial vive en el almacén de embeddings
-   (Chroma/FAISS) y se referencia por `vector_id`. Esta separación permite
-   reconstruir el índice desde cero sin perder contenido, y evita meter en la
-   base de datos relacional una estructura que no sabe consultar
-   eficientemente.
+   Son la unidad que recupera el asistente y el texto auditable de cada
+   respuesta. `fuentes` lista los identificadores del catálogo
+   (docs/rag/fuentes.md) separados por comas: cada frase lleva al menos uno.
 
-   `embedding` queda como copia opcional del vector serializado, útil para
-   respaldo y reproducibilidad. En SQL Server 2025 podría sustituirse por el
-   tipo nativo VECTOR(n) y resolver la búsqueda semántica dentro del propio
-   motor. */
+   No se guarda ningún índice de búsqueda. El de TF-IDF se reconstruye en
+   memoria desde estos fragmentos al arrancar el asistente (96 frases, menos
+   de un segundo), así que no hace falta un almacén vectorial: el proyecto
+   los descartó el 24/09/2026 por quedar fuera del temario. */
 CREATE TABLE dbo.Fragmentos_RAG
 (
     fragmento_id        INT             IDENTITY(1,1) NOT NULL,
     documento_id        INT             NOT NULL,
     orden               INT             NOT NULL,
+    seccion             NVARCHAR(50)    NOT NULL,
     texto               NVARCHAR(MAX)   NOT NULL,
-    n_tokens            INT             NULL,
-
-    vector_id           NVARCHAR(100)   NULL,       -- identificador en el almacén vectorial
-    modelo_embedding    NVARCHAR(100)   NULL,
-    dimension           INT             NULL,
-    embedding           VARBINARY(MAX)  NULL,
+    fuentes             NVARCHAR(200)   NOT NULL,   -- p. ej. 'DOE-SB, CAC-F5'
 
     CONSTRAINT PK_Fragmentos_RAG PRIMARY KEY CLUSTERED (fragmento_id),
     CONSTRAINT FK_Fragmentos_Documento FOREIGN KEY (documento_id)
         REFERENCES dbo.Base_Conocimiento_RAG (documento_id) ON DELETE CASCADE,
-    CONSTRAINT UQ_Fragmentos_documento_orden UNIQUE (documento_id, orden)
+    CONSTRAINT UQ_Fragmentos_documento_orden UNIQUE (documento_id, orden),
+    CONSTRAINT CK_Fragmentos_seccion CHECK (seccion IN (
+        N'Qué es', N'Cómo se ve en las señales', N'Qué comprobar',
+        N'Gravedad', N'Casos documentados'))
 );
 GO
 

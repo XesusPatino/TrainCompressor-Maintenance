@@ -32,21 +32,25 @@ SECCIONES = (
 CITA = re.compile(r"\[([A-Z][A-Z0-9-]*)\]")
 
 
-def fuentes_del_catalogo(ruta=CATALOGO) -> set:
-    """Identificadores de fuente declarados en el catálogo.
+def fuentes_del_catalogo(ruta=CATALOGO) -> dict:
+    """Fuentes declaradas en el catálogo: {identificador: referencia}.
 
-    Son los de la primera columna de sus tablas, escritos entre comillas
-    invertidas: `| `MPT22` | ...`.
+    Son las filas de sus tablas con un identificador entre comillas invertidas
+    en la primera columna: `| `MPT22` | Veloso et al., ... |`. La referencia es
+    la segunda columna, sin el formato de Markdown ni el nombre del fichero
+    descargado que la cierra. La respuesta del asistente la usa para decir de
+    dónde sale cada frase.
     """
-    ids = set()
+    fuentes = {}
     for linea in ruta.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^\|\s*`([A-Z][A-Z0-9-]*)`\s*\|", linea)
+        m = re.match(r"^\|\s*`([A-Z][A-Z0-9-]*)`\s*\|([^|]*)\|", linea)
         if m:
-            ids.add(m.group(1))
-    return ids
+            referencia = re.sub(r"\.?\s*`[^`]+\.pdf`\s*$", "", m.group(2).strip())
+            fuentes[m.group(1)] = re.sub(r"[*`]", "", referencia).strip()
+    return fuentes
 
 
-def leer_ficha(ruta, catalogo: set) -> dict:
+def leer_ficha(ruta, catalogo) -> dict:
     """Lee una ficha y comprueba que cada viñeta cita una fuente del catálogo.
 
     Returns:

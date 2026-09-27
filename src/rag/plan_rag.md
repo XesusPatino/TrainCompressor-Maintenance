@@ -91,7 +91,11 @@ Al escribir el notebook se concretó la evaluación con alarmas, antes de ejecut
 ## Bloque 5: la respuesta
 
 - **Ante una alarma, la ficha la elige el patrón de señales** (`patron()`), que es transparente. La búsqueda por texto no aporta nada ahí. La respuesta se actualiza mientras dure la alarma. *Aprobado por el autor el 24/09.*
-- **Ante una pregunta escrita, TF-IDF.** Se enseñan las tres primeras fichas como «compatibles» y se usa un umbral de «no lo sé» de 0,36 como punto de partida. Es la propuesta, pendiente de que el autor la confirme.
+- **Ante una pregunta escrita, TF-IDF.** Se enseñan las tres primeras fichas como «compatibles» y se usa un umbral de «no lo sé» de 0,36 como punto de partida. *Aprobado por el autor el 25/09.*
+- **Hecho el 25/09** en `src/rag/answer.py`, con `notebooks/08_asistente.ipynb`:
+  - las 6 alarmas de firma A se reconocen desde el minuto 15;
+  - las 2 de firma B, a los 30 y a los 165 minutos, gracias a la actualización;
+  - con las preguntas, cuando responde, enseña una ficha correcta 17 de 18 veces; se calla en 7 de las 25 que tenían respuesta.
 
 ## Bloques
 
@@ -101,7 +105,7 @@ Al escribir el notebook se concretó la evaluación con alarmas, antes de ejecut
 | 2 | Preprocesado y los cuatro buscadores | Hecho el 24/09 |
 | 3 | Preguntas de evaluación | Hecho el 24/09: 30 preguntas de operario, redactadas por Claude a petición del autor |
 | 4 | Comparativa y evaluación en `notebooks/07_rag.ipynb` | Hecho el 24/09, con alarmas y con preguntas |
-| 5 | Respuesta con plantilla, a una alarma (patrón de señales y `explain_alarm()`) y a una pregunta (buscador) | **Siguiente.** Aprobado el camino de las alarmas; falta confirmar el buscador de las preguntas |
+| 5 | Respuesta con plantilla, a una alarma (patrón de señales y `explain_alarm()`) y a una pregunta (TF-IDF) | Hecho el 25/09: `src/rag/answer.py` y `notebooks/08_asistente.ipynb` |
 | 6 | Carga a SQL (`Base_Conocimiento_RAG`, `Fragmentos_RAG`) | Con la base de datos (paso 4) |
 
 ## Decisiones del autor (24/09/2026)
@@ -112,3 +116,4 @@ Al escribir el notebook se concretó la evaluación con alarmas, antes de ejecut
 - Recomendaciones sacadas de manuales públicos, citadas y revisadas por el autor.
 - Las preguntas de evaluación las redacta Claude con lenguaje coloquial de operario.
 - Ante una alarma, la ficha la elige el patrón de señales, y la respuesta se actualiza mientras dure la alarma.
+- Ante una pregunta escrita, TF-IDF (25/09).

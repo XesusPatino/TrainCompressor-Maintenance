@@ -29,7 +29,7 @@ erDiagram
     Modelos ||--o{ Predicciones_ML : "emite"
     Predicciones_ML ||--o{ Explicaciones_SHAP : "se explica con"
     Predicciones_ML |o--o{ Historico_Incidencias : "confirmada como"
-    Base_Conocimiento_RAG ||--o{ Fragmentos_RAG : "se indexa en"
+    Base_Conocimiento_RAG ||--o{ Fragmentos_RAG : "se divide en"
 
     Equipos {
         int equipo_id PK
@@ -74,15 +74,16 @@ erDiagram
     }
     Base_Conocimiento_RAG {
         int documento_id PK
+        nvarchar codigo UK
         nvarchar titulo
-        nvarchar categoria
-        nvarchar contenido
+        nvarchar tipo
+        bit revisada
     }
     Fragmentos_RAG {
         int fragmento_id PK
+        nvarchar seccion
         nvarchar texto
-        nvarchar vector_id
-        varbinary embedding
+        nvarchar fuentes
     }
 ```
 
@@ -106,7 +107,7 @@ erDiagram
 
 **La tabla `Modelos` no es opcional.** Una predicción guardada sin saber qué modelo, con qué datos y con qué corte temporal se entrenó no es trazable, y una recomendación de mantenimiento que no se puede reconstruir no sirve para nada. Por eso `split_tipo` y `split_fecha_corte` son columnas propias y no un campo suelto dentro del JSON de métricas: son la decisión metodológica central del proyecto.
 
-**El texto del RAG vive en SQL, los vectores en el almacén vectorial.** `Base_Conocimiento_RAG` es la fuente de verdad auditable; `Fragmentos_RAG` referencia el índice semántico por `vector_id`. Así el índice se puede reconstruir desde cero sin perder contenido, y no se mete en el motor relacional una estructura que no sabe consultar eficientemente. En SQL Server 2025 el campo `embedding` podría sustituirse por el tipo nativo `VECTOR(n)` y resolver la búsqueda dentro del propio motor.
+**El texto del asistente vive en SQL y no hay índice vectorial.** `Base_Conocimiento_RAG` guarda una fila por ficha (código F1-F8, tipo, señales y si el autor la ha revisado), y `Fragmentos_RAG` una por frase, con su sección y sus fuentes (`docs/rag/fuentes.md`). Es el texto auditable de cada respuesta. El buscador (TF-IDF) no se guarda: se reconstruye en memoria desde los fragmentos al arrancar el asistente, en menos de un segundo. *Hasta el 25/09/2026 estas tablas preveían un almacén vectorial (`vector_id`, `embedding`) que el proyecto descartó, y unas categorías que no eran las de las fichas: se corrigió antes de ejecutar el esquema.*
 
 ## Escalado
 
