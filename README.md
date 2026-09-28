@@ -33,8 +33,8 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
 | SHAP sobre ambos modelos | **completado** — [`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb) |
 | Asistente RAG prescriptivo | **completado**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)), buscadores y su evaluación ([`notebooks/07_rag.ipynb`](notebooks/07_rag.ipynb)) y respuesta con plantilla ([`notebooks/08_asistente.ipynb`](notebooks/08_asistente.ipynb)). Queda la revisión técnica de las fichas por el autor. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
-| API REST (FastAPI) | pendiente |
-| Dashboard (Streamlit) | pendiente |
+| API REST (FastAPI) | **en curso**: junio-julio reproducidos desde la base ([`src/models/replay.py`](src/models/replay.py)), con el mismo resultado que el notebook 04; API con `/predict`, `/explain` y `/prescribe` sobre un reloj simulado ([`api/main.py`](api/main.py), lógica en [`src/sistema.py`](src/sistema.py)), verificada contra el notebook 08 |
+| Dashboard (Streamlit) | **en curso**: primera versión ([`dashboard/app.py`](dashboard/app.py)) con reloj simulado, circuito de aire, gráficas y el asistente; solo habla con la API |
 
 ## El dataset
 
@@ -130,14 +130,14 @@ TFM_IA/
 │   ├── config.py        rutas, diccionario de señales y ventanas de fallo
 │   ├── viz.py           paleta y estilo comunes a todas las figuras
 │   ├── data/            carga, etiquetado, continuidad temporal, features
-│   ├── models/          supervisado, anomalías, evaluación por episodio y registro de modelos
+│   ├── models/          supervisado, anomalías, evaluación por episodio, registro de modelos y reproducción
 │   ├── xai/             explicabilidad (SHAP)
 │   └── rag/             asistente: fichas, preprocesado (spaCy), buscadores, alarmas y respuesta
 ├── notebooks/           01 EDA · 02 variables · 03 incidencias · 04 supervisado · 05 anomalías · 06 SHAP · 07 buscadores · 08 asistente
 ├── experiments/         pruebas independientes con su veredicto, fuera del pipeline
 ├── sql/                 esquema de SQL Server
-├── api/                 FastAPI: /predict, /explain, /prescribe
-├── dashboard/           Streamlit
+├── api/                 FastAPI: /predict, /explain, /prescribe (la lógica, en src/sistema.py)
+├── dashboard/           Streamlit: app.py, que solo habla con la API
 ├── artifacts/           modelos y figuras generados (no versionado)
 └── docs/                documentación del dataset, anteproyecto, hoja de ruta, plantillas y fichas de papers
 ```
@@ -151,6 +151,33 @@ pip install -r requirements.txt
 jupyter lab notebooks/01_eda.ipynb
 ```
 
-Requiere Python 3.11. **Usar siempre este `.venv`**: las versiones de `requirements.txt` están fijadas porque con otras (pandas 3, scikit-learn 1.9) cambian algunas cifras secundarias de los modelos, y un modelo guardado con una versión de scikit-learn no se carga de forma fiable con otra. Las dependencias de los módulos aún no abordados (API, dashboard) están declaradas y comentadas en `requirements.txt`: se descomentan al llegar a cada fase para no arrastrar instalaciones pesadas antes de tiempo. En Windows, el código del asistente tiene que importar `src.rag` antes que pandas (ver [`src/rag/__init__.py`](src/rag/__init__.py)).
+Requiere Python 3.11. **Usar siempre este `.venv`**: las versiones de `requirements.txt` están fijadas porque con otras (pandas 3, scikit-learn 1.9) cambian algunas cifras secundarias de los modelos, y un modelo guardado con una versión de scikit-learn no se carga de forma fiable con otra. En Windows, el código que use el asistente, la base de datos o la API tiene que importar `src` antes que pandas (ver [`src/__init__.py`](src/__init__.py)).
+
+**El sistema completo** (base de datos, reproducción y API), en PowerShell o en un terminal normal, con SQL Server instalado (ver [`sql/README.md`](sql/README.md)):
+
+```bash
+.venv/Scripts/python -m src.data.ingest_sql
+```
+
+```bash
+.venv/Scripts/python -m src.rag.to_sql
+```
+
+```bash
+.venv/Scripts/python -m src.models.replay
+```
+
+```bash
+.venv/Scripts/python -m uvicorn api.main:app
+```
+
+```bash
+.venv/Scripts/python -m streamlit run dashboard/app.py
+```
+
+- Los tres primeros montan la base, cargan las fichas y reproducen junio-julio de 2020. Tardan unos dos minutos en total, y basta con hacerlo una vez.
+- El cuarto arranca la API, en unos 15 segundos. Su documentación, donde se puede probar cada endpoint, está en http://localhost:8000/docs.
+- Todas las consultas a la API llevan un `momento` de 2020, el reloj simulado: por ejemplo, `http://localhost:8000/prescribe?momento=2020-07-15T17:21`.
+- El último, en otro terminal y con la API ya arrancada, abre el dashboard en http://localhost:8501.
 
 El dataset debe estar en `../MetroPT3(AirCompressor).csv` respecto a esta carpeta. Se descarga del [repositorio de UCI](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset).

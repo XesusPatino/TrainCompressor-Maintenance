@@ -3,7 +3,8 @@
 Una fila por ficha en `Base_Conocimiento_RAG` y una por frase en
 `Fragmentos_RAG`, con su sección y sus fuentes: es el texto auditable de cada
 respuesta del asistente. El buscador (TF-IDF) no se guarda; se reconstruye en
-memoria desde las fichas al arrancar.
+memoria desde las fichas al arrancar. `leer_fichas_sql()` hace el camino
+inverso, para la API.
 
 Uso, desde la raíz del proyecto y después de `python -m src.data.ingest_sql`:
 
@@ -51,6 +52,35 @@ def cargar_fichas_sql(con: pyodbc.Connection, fichas: list | None = None) -> tup
         n_fragmentos += orden
     con.commit()
     return len(fichas), n_fragmentos
+
+
+def leer_fichas_sql(con: pyodbc.Connection) -> list:
+    """Las fichas tal como están en la base, con el formato de `knowledge.cargar_fichas()`.
+
+    Es el camino inverso de `cargar_fichas_sql`, y lo que usa la API: el
+    asistente responde con el texto guardado en la base, que es el que queda
+    auditado. Solo se leen las fichas activas.
+
+    Returns:
+        Lista de fichas, ordenada por código (F1 a F8).
+    """
+    fichas = {}
+    for d in con.execute("SELECT documento_id, codigo, titulo, tipo, senales_relacionadas, revisada "
+                         "FROM dbo.Base_Conocimiento_RAG WHERE activo = 1 ORDER BY codigo").fetchall():
+        fichas[d.documento_id] = {
+            "id": d.codigo,
+            "titulo": d.titulo,
+            "tipo": d.tipo,
+            "senales": [s.strip() for s in (d.senales_relacionadas or "").split(",") if s.strip()],
+            "revisada": "sí" if d.revisada else "no",
+            "secciones": {},
+        }
+    for f in con.execute("SELECT documento_id, seccion, texto, fuentes FROM dbo.Fragmentos_RAG "
+                         "ORDER BY documento_id, orden").fetchall():
+        if f.documento_id in fichas:
+            fichas[f.documento_id]["secciones"].setdefault(f.seccion, []).append(
+                (f.texto, f.fuentes.split(", ")))
+    return list(fichas.values())
 
 
 if __name__ == "__main__":

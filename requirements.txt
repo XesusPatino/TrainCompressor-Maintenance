@@ -54,8 +54,15 @@ transformers==5.17.0
 torch==2.14.0
 
 # --- API y dashboard (Modulo 5) -------------------------------------------
-# fastapi==0.115.6
-# uvicorn[standard]==0.32.1
-# pydantic==2.10.3
-# streamlit==1.41.1
-# plotly==5.24.1
+# API instalada el 28/09/2026 (paso 10). pydantic ya venia con spaCy: se fija
+# la version instalada en lugar de la 2.10.3 que habia apuntada, que la habria
+# bajado. starlette la trae fastapi; httpx (ya instalado) lo usa su cliente
+# de pruebas.
+fastapi==0.141.1
+starlette==1.7.0
+uvicorn==0.54.0
+pydantic==2.13.5
+# Dashboard instalado el 28/09/2026 (paso 11): 33 MB con sus dependencias
+# (pydeck, altair, protobuf...). No cambio ninguna version ya instalada.
+streamlit==1.64.0
+plotly==7.1.0

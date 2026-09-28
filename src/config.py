@@ -340,3 +340,13 @@ DB_DRIVER = os.environ.get("TFM_DB_DRIVER", "ODBC Driver 18 for SQL Server")
 DB_NAME = "TFM_MetroPT"
 SQL_DIR = PROJECT_ROOT / "sql"
 EQUIPO_CODIGO = "APU-METRO-01"   # el equipo que da de alta sql/02_datos_maestros.sql
+
+# ---------------------------------------------------------------------------
+# API (paso 10) y dashboard (paso 11)
+# ---------------------------------------------------------------------------
+# Dónde escucha la API (`api/main.py`), para el dashboard. Solo en el propio
+# portátil: es una prueba de concepto local, sin usuarios. Se escribe
+# 127.0.0.1 y no localhost: uvicorn escucha solo por IPv4, y en Windows
+# «localhost» prueba antes IPv6 y tarda unos 2 s en rendirse en cada
+# conexión (medido el 28/09/2026: 2,2 s por petición frente a 0,2 s).
+API_URL = os.environ.get("TFM_API_URL", "http://127.0.0.1:8000")

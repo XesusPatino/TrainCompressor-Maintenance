@@ -9,6 +9,9 @@ Uso, desde la raíz del proyecto:
 
     python -m src.data.ingest_sql
 
+`leer_telemetria()` hace el camino inverso, para la reproducción de
+junio-julio (`src/models/replay.py`) y la API.
+
 Las fichas del asistente se cargan después con `python -m src.rag.to_sql`.
 Van aparte porque, en Windows, el asistente tiene que importarse antes que
 pandas (ver `src/rag/__init__.py`).
@@ -106,7 +109,7 @@ def montar_esquema() -> None:
             print(f"   {nombre}: {ejecutar_script(con, SQL_DIR / nombre)} lotes")
 
 
-def _id_equipo(con: pyodbc.Connection) -> int:
+def id_equipo(con: pyodbc.Connection) -> int:
     equipo = con.execute("SELECT equipo_id FROM dbo.Equipos WHERE codigo = ?", EQUIPO_CODIGO).fetchval()
     if equipo is None:
         raise RuntimeError(f"Falta el equipo {EQUIPO_CODIGO}: ejecutar antes sql/02_datos_maestros.sql")
@@ -124,7 +127,7 @@ def cargar_telemetria(con: pyodbc.Connection, datos: pd.DataFrame | None = None)
         Filas cargadas.
     """
     datos = mask_digital_dropouts(load_data() if datos is None else datos)
-    equipo = _id_equipo(con)
+    equipo = id_equipo(con)
     con.execute("DELETE FROM dbo.Telemetria_MES WHERE equipo_id = ?", equipo)
     con.commit()
 
@@ -148,6 +151,38 @@ def cargar_telemetria(con: pyodbc.Connection, datos: pd.DataFrame | None = None)
         cursor.executemany(sql, filas[inicio:inicio + FILAS_POR_LOTE])
         con.commit()
     return n
+
+
+def leer_telemetria(con: pyodbc.Connection, hasta=None) -> pd.DataFrame:
+    """Lee la telemetría del equipo desde `Telemetria_MES`, con el formato de `load_data()`.
+
+    Es el camino inverso de `cargar_telemetria`: devuelve las columnas del
+    CSV (`timestamp` y las 15 señales), para que el resto del código no
+    dependa de dónde vienen los datos. Dos diferencias: las analógicas
+    vuelven redondeadas a cuatro decimales, como se guardan, y las caídas
+    del bloque digital vuelven ya como nulas.
+
+    Args:
+        con: conexión a la base.
+        hasta: si se indica, solo las lecturas anteriores a ese instante.
+
+    Returns:
+        DataFrame ordenado por timestamp.
+    """
+    analogicas = ", ".join(f"CAST({c} AS FLOAT) AS {c}" for c in ANALOG_COLS)
+    sql = (f"SELECT fecha_hora, {analogicas}, {', '.join(DIGITAL_COLS)} "
+           "FROM dbo.Telemetria_MES WHERE equipo_id = ?")
+    parametros = [id_equipo(con)]
+    if hasta is not None:
+        sql += " AND fecha_hora < ?"
+        parametros.append(pd.Timestamp(hasta).to_pydatetime())
+    filas = con.execute(sql + " ORDER BY fecha_hora", *parametros).fetchall()
+
+    datos = pd.DataFrame.from_records([tuple(f) for f in filas],
+                                      columns=[TIMESTAMP_COL] + ANALOG_COLS + DIGITAL_COLS)
+    datos[TIMESTAMP_COL] = pd.to_datetime(datos[TIMESTAMP_COL])
+    datos[DIGITAL_COLS] = datos[DIGITAL_COLS].astype(float)  # BIT nulo -> NaN
+    return datos
 
 
 def registrar_modelo(con: pyodbc.Connection, ruta, activo: bool = False) -> None:

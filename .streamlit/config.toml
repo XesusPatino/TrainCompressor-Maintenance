@@ -1,0 +1,18 @@
+# Configuración de Streamlit para el dashboard (paso 11). Streamlit la lee de
+# la carpeta desde la que se lanza: la raíz del proyecto.
+
+[browser]
+# Streamlit envía estadísticas de uso por defecto: aquí no.
+gatherUsageStats = false
+
+[server]
+# No abre el navegador ni pide un correo la primera vez que arranca.
+headless = true
+# Solo el propio portátil, como la API. Sin esto escucha en toda la red, y al
+# arrancar consulta un servicio externo para averiguar la IP pública.
+address = "localhost"
+
+[theme]
+# Claro y con el azul de src/viz.py, como las figuras de la memoria.
+base = "light"
+primaryColor = "#2563eb"

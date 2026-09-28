@@ -28,9 +28,17 @@ Desde la raíz del proyecto, en PowerShell o en un terminal normal:
 - **El segundo** carga las fichas del asistente.
 - **Los dos se pueden repetir:** `01_schema.sql` borra y recrea las tablas.
 
+Después, para llenar `Predicciones_ML` y `Explicaciones_SHAP` con la reproducción de junio-julio de 2020 (un minuto; también se puede repetir):
+
+```bash
+.venv/Scripts/python -m src.models.replay
+```
+
 El servidor y el driver ODBC se leen de `src/config.py`. En el portátil de trabajo se cambian con las variables de entorno `TFM_DB_SERVER` y `TFM_DB_DRIVER`.
 
 **Para mirar la base:** SSMS o DBeaver. Servidor `localhost\SQLEXPRESS`, autenticación de Windows, y marcar «Confiar en el certificado del servidor».
+
+**Fechas en las consultas:** escribirlas como `'20200605'` o `'2020-06-05T09:57:00'`. Con SQL Server en español, `'2020-06-05'` se lee como año-día-mes en las columnas y expresiones `datetime`, como `hora` de `vw_CicloTrabajoHorario`, y da un error o una fecha equivocada. Las columnas `DATETIME2` de las tablas no tienen el problema.
 
 ## Modelo de datos
 
@@ -139,6 +147,8 @@ Los scripts están verificados sintácticamente lote a lote (28 de 29 lotes pars
 |---|---|---|---|
 | Portátil personal | SQL Server 2025 Express (`localhost\SQLEXPRESS`) | SSMS 22 | ODBC Driver 18 |
 | Portátil de trabajo | LocalDB (`MSSQLLocalDB`) | — | ODBC Driver 17 |
+
+**Reproducción de junio-julio (28/09/2026):** 72.209 predicciones en `Predicciones_ML` y 8.891 motivos en `Explicaciones_SHAP`, de los 3.106 minutos que pasan el umbral. Con la telemetría leída de la base, el resultado por episodio es el del notebook 04.
 
 Los tres programas del portátil personal son gratuitos y los instaló el autor. El driver genérico `SQL Server` que trae Windows no sirve: es anterior a SQL Server 2008 y devuelve `DATETIME2` como texto.
 
