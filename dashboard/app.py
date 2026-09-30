@@ -1,74 +1,117 @@
-"""Dashboard del sistema (paso 11): primera versión, para probarlo todo.
+"""Dashboard del sistema (paso 11), versión 2: panel de telemetría en oscuro.
 
-La idea (plan de los pasos 10 y 11 en `CLAUDE.md`) es la de la reproducción
-de una carrera: un reloj simulado recorre junio y julio de 2020, y en cada
-minuto se ve lo que sabía el sistema en ese momento.
+Inspirado en un panel de telemetría de F1 que enseñó el autor, con lo que
+tiene sentido para el compresor de un tren (decisiones del autor del
+30/09/2026):
 
-- **Reloj simulado** (barra lateral): ir a un día y una hora, saltar a
-  momentos con historia, avanzar, retroceder o reproducir.
-- **Estado:** si hay alarma y la probabilidad de avería.
-- **Circuito de aire**, del motor al panel, con cada tramo en rojo si delata
-  una avería: la firma A se ve en las torres; la B, en el panel.
-- **Gráficas** de las últimas horas, con las alarmas sombreadas.
-- **Asistente:** qué hacer ante la alarma, por qué ha saltado, y preguntas
-  escritas.
+- **Esquema de la unidad de producción de aire**, donde el de F1 tiene el
+  circuito: cada pieza con su valor en ese minuto. Se pone **en rojo** si hay
+  una alarma y el asistente la señala con una ficha de gravedad «Alta», y
+  **en naranja** si es un aviso: una señal fuera de lo normal, o una avería
+  de gravedad baja o sin determinar. La regla está en `src/sistema.py`
+  (`equipo()`); el dashboard solo pinta.
+- **Alarmas** del periodo, donde el de F1 tiene la clasificación: cada una
+  con su diagnóstico y la decisión del operario.
+- **Telemetría** del minuto y **gráficas** de las últimas horas.
+- **Reloj simulado:** reproducir, pausar y saltar a momentos con historia.
+- **Asistente:** qué hacer, con los botones para confirmar o descartar la
+  alarma; por qué ha saltado (SHAP), y preguntas escritas.
 
-El dashboard no interpreta nada ni habla con la base: todo se lo pide a la
-API (`api/main.py`), que tiene que estar arrancada. En PowerShell, desde la
-raíz del proyecto, cada orden en su propio terminal:
+El recorrido del tren por un mapa queda como extra opcional: MetroPT-3 no
+tiene GPS (ver el plan en `CLAUDE.md`).
+
+Solo habla con la API (`api/main.py`), que tiene que estar arrancada. En
+PowerShell, desde la raíz del proyecto, cada orden en su propio terminal:
 
     .venv/Scripts/python -m uvicorn api.main:app
     .venv/Scripts/python -m streamlit run dashboard/app.py
 
-Se abre en http://localhost:8501.
+Se abre en http://localhost:8501, o en un minuto concreto con
+http://localhost:8501/?momento=2020-07-15T17:21. Qué es cada parte y cómo
+se usa: `docs/guia-dashboard.md`. La primera versión, más sencilla, está en
+el historial de git (commit «Create First Dashboard»).
 """
 
 import sys
-import time
 from datetime import datetime
 from pathlib import Path
 
 # Streamlit solo añade dashboard/ a la ruta de importación. Se añade la raíz
-# para importar de src las constantes y el estilo; nunca datos.
+# para importar de src la dirección de la API y los colores de las señales;
+# nunca datos.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.config import API_URL  # antes que pandas (ver src/__init__.py)
-from src.viz import PALETTE, SIGNAL_COLORS
+from src.viz import SIGNAL_COLORS
 
 import pandas as pd
 import plotly.graph_objects as go
 import requests
 import streamlit as st
-from plotly.subplots import make_subplots
 
-# Momentos con historia, para saltar a ellos (hechos verificados en CLAUDE.md).
+from esquema import COLOR, COLOR_GRAVEDAD, TENUE, como_imagen, esquema, num
+
+# ---------------------------------------------------------------------------
+# Presentación
+# ---------------------------------------------------------------------------
+REJILLA = "#1f2937"
+
+# Momentos con historia (hechos verificados en CLAUDE.md): etiqueta corta,
+# minuto y por qué merece la pena verlo.
 MOMENTOS = {
-    "Operación normal · 10 jun, 12:00": "2020-06-10T12:00",
-    "Firma A recién confirmada · 5 jun, 10:12 (avería UCI #3)": "2020-06-05T10:12",
-    "La avería UCI #3, aún sin reparar · 8 jun, 12:20": "2020-06-08T12:20",
-    "Zona gris, sin explicar · 23 jun, 12:00": "2020-06-23T12:00",
-    "Firma B, confirmada a los 33 min · 8 jul, 18:50": "2020-07-08T18:50",
-    "Avería UCI #4 al confirmarse: aún sin firma · 15 jul, 14:52": "2020-07-15T14:52",
-    "Avería UCI #4 con la firma B ya visible · 15 jul, 17:21": "2020-07-15T17:21",
-    "Arranque averiado que el modelo no ve · 17 jul, 05:19": "2020-07-17T05:19",
+    "10 jun · normal": ("2020-06-10T12:00", "Operación normal: el compresor alterna carga y vacío."),
+    "5 jun · firma A": ("2020-06-05T10:12", "Avería UCI #3 recién confirmada: aire escapando por las "
+                                           "purgas de las torres secadoras (firma A)."),
+    "8 jun · sin reparar": ("2020-06-08T12:20", "La única «falsa» alarma: es la avería del 5 de junio, "
+                                                "que aún no se había reparado."),
+    "23 jun · zona gris": ("2020-06-23T12:00", "Carga casi continua sin etiqueta ni explicación: el modelo "
+                                               "se queda por debajo del umbral."),
+    "8 jul · firma B": ("2020-07-08T18:50", "Firma B, confirmada a los 33 minutos: la pérdida está en "
+                                            "la tubería de los consumidores."),
+    "15 jul · sin firma": ("2020-07-15T14:52", "Avería UCI #4 al confirmarse: todavía no se ve la firma."),
+    "15 jul · firma B": ("2020-07-15T17:21", "Avería UCI #4 con el presostato de baja activo: la firma B, "
+                                             "ya visible."),
+    "17 jul · no la ve": ("2020-07-17T05:19", "Arranque averiado que el modelo no ve (0,55), pero el "
+                                              "esquema sí: compresor y panel en naranja."),
 }
-ELEGIR = "Elige un momento…"
 
 # Doce minutos antes de la alarma de firma A del 5 de junio: al reproducir,
-# se ve cómo salta.
+# se ve cómo se encienden las piezas.
 INICIO_RELOJ = "2020-06-05T09:45"
 
 VELOCIDADES = {"1 min/s": 1, "5 min/s": 5, "15 min/s": 15, "1 h/s": 60}
 VENTANAS = {"2 h": 2, "6 h": 6, "24 h": 24}
 
-CSS_CIRCUITO = """
+CSS = """
 <style>
-.circuito {display: flex; align-items: stretch; gap: 4px; flex-wrap: wrap;}
-.tramo {flex: 1 1 110px; border: 2px solid; border-radius: 10px; padding: 6px 10px;}
-.tramo .nombre {font-size: 0.78rem; font-weight: 600; color: #1f2933;}
-.tramo .valor {font-size: 1.3rem; font-weight: 700; line-height: 1.35;}
-.tramo .detalle {font-size: 0.72rem; color: #7b8794; line-height: 1.3;}
-.flecha {align-self: center; color: #7b8794; font-size: 1.1rem;}
+[data-testid="stMainBlockContainer"], .block-container {padding-top: 4.6rem; padding-bottom: 1rem;}
+.titulo {font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin: 0;}
+.subtitulo {color: #94a3b8; font-size: .85rem; margin: .25rem 0 .6rem;}
+.etiqueta {color: #94a3b8; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase;
+           margin-bottom: .35rem;}
+.leyenda {font-size: .78rem; color: #cbd5e1; line-height: 1.9;}
+.leyenda span {margin-right: .9rem; white-space: nowrap;}
+.punto {width: .62rem; height: .62rem; border-radius: 50%; display: inline-block; margin-right: .3rem;
+        vertical-align: -1px;}
+.estado {border-radius: .5rem; padding: .5rem .8rem; font-weight: 600; font-size: .9rem; margin: .2rem 0;}
+table.alarmas {width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums;}
+table.alarmas th {color: #94a3b8; font-weight: 500; text-align: left; font-size: .66rem; letter-spacing: .08em;
+                  text-transform: uppercase; padding: .2rem .45rem; border-bottom: 1px solid #1f2937;}
+table.alarmas td {padding: .26rem .45rem; border-bottom: 1px solid #151c27; white-space: nowrap;}
+table.alarmas tr.activa td {background: rgba(239, 68, 68, .13);}
+.chip {padding: .05rem .5rem; border-radius: .7rem; font-size: .72rem; font-weight: 600; white-space: nowrap;}
+.tarjetas {display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: .45rem;}
+.tarjeta {background: #101722; border: 1px solid #1f2937; border-radius: .55rem; padding: .45rem .6rem;}
+.tarjeta .etiqueta {font-size: .6rem; letter-spacing: .08em; white-space: nowrap;}
+.tarjeta .v {font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15;
+             white-space: nowrap;}
+.tarjeta .u {font-size: .78rem; color: #94a3b8; margin-left: .15rem; font-weight: 500;}
+.tarjeta .n {font-size: .7rem; color: #94a3b8; margin-top: .3rem;}
+.barra {height: .32rem; background: #1f2937; border-radius: .2rem; margin-top: .4rem; position: relative;}
+.barra > div.relleno {height: 100%; border-radius: .2rem;}
+.marca {position: absolute; top: -.2rem; width: 2px; height: .72rem; background: #e5e7eb;}
+.reloj {font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap;
+        line-height: 1.1;}
 </style>
 """
 
@@ -93,10 +136,27 @@ def preguntar(pregunta: str) -> dict:
     return respuesta.json()
 
 
-def num(valor: float, decimales: int = 2) -> str:
-    """Número con coma decimal, como en las respuestas del asistente. Sumar 0,0
-    convierte el «-0,00» de un valor negativo diminuto en «0,00»."""
-    return f"{round(valor, decimales) + 0.0:.{decimales}f}".replace(".", ",")
+def _decidir(momento: str, averia: bool) -> None:
+    """El operario confirma o descarta la alarma activa (`POST /confirmar`)."""
+    try:
+        respuesta = requests.post(f"{API_URL}/confirmar", json={"momento": momento, "averia": averia},
+                                  timeout=120)
+        respuesta.raise_for_status()
+        st.session_state.aviso_decision = None
+    except requests.RequestException as error:
+        st.session_state.aviso_decision = f"No se ha podido guardar la decisión: {error}"
+    api.clear()  # cambian el estado de la alarma y la tabla de alarmas
+
+
+# ---------------------------------------------------------------------------
+# Formatos
+# ---------------------------------------------------------------------------
+def duracion(minutos: int) -> str:
+    return f"{minutos // 60} h {minutos % 60:02d} min" if minutos >= 60 else f"{minutos} min"
+
+
+def chip(texto: str, color: str) -> str:
+    return f"<span class='chip' style='background:{color}26; color:{color}'>{texto}</span>"
 
 
 def citas(fuentes: list) -> str:
@@ -123,115 +183,161 @@ def _desde_selectores() -> None:
 def _ir_a_momento() -> None:
     ss = st.session_state
     if ss.elegido in MOMENTOS:
-        ss.momento = pd.Timestamp(MOMENTOS[ss.elegido])
-    ss.elegido = ELEGIR
+        minuto, explicacion = MOMENTOS[ss.elegido]
+        ss.momento = pd.Timestamp(minuto)
+        ss.explicacion = f"**{ss.elegido}.** {explicacion}"
+    ss.elegido = None
 
 
-def barra_lateral(resumen: dict) -> None:
+def _alternar() -> None:
+    """Reproducir o pausar. Hay que volver a dibujar la página entera, porque
+    el intervalo de refresco del panel se fija al crearlo."""
     ss = st.session_state
-    with st.sidebar:
-        st.header("Reloj simulado")
-        st.caption("Junio y julio de 2020, minuto a minuto. El sistema solo sabe "
-                   "lo ocurrido hasta el momento elegido.")
-        st.selectbox("Ir a un momento", [ELEGIR, *MOMENTOS], key="elegido", on_change=_ir_a_momento)
-        dia, hora = st.columns(2)
-        dia.date_input("Día", key="fecha", min_value=ss.inicio.date(), max_value=ss.fin.date(),
-                       format="DD/MM/YYYY", on_change=_desde_selectores)
-        hora.time_input("Hora", key="hora", step=60, on_change=_desde_selectores)
-        for columna, (etiqueta, minutos) in zip(st.columns(4), [("−1 h", -60), ("−10'", -10),
-                                                                ("+10'", 10), ("+1 h", 60)]):
-            columna.button(etiqueta, on_click=_mover, args=(minutos,), width="stretch")
-        st.toggle("Reproducir", key="reproduciendo")
-        st.select_slider("Velocidad", options=list(VELOCIDADES), key="velocidad")
-        st.radio("Horas en las gráficas", list(VENTANAS), index=1, key="ventana", horizontal=True)
-
-        st.divider()
-        modelo, politica = resumen["modelo"], resumen["politica_alarma"]
-        st.caption(
-            f"**Modelo:** {modelo['nombre']} ({modelo['algoritmo']}, v{modelo['version']}), "
-            f"umbral {num(modelo['umbral'])}.  \n"
-            f"**Alarma:** {politica['duracion_min']} minutos sobre el umbral; se cierra tras "
-            f"{politica['hueco_min']} minutos por debajo.  \n"
-            f"**Asistente:** {resumen['fichas']} fichas, {resumen['fragmentos']} frases con fuente.  \n"
-            f"**API:** {API_URL}"
-        )
+    ss.reproduciendo = not ss.reproduciendo
+    ss.reiniciar = True
 
 
 # ---------------------------------------------------------------------------
-# Lo que se ve
+# Las demás piezas de la página
 # ---------------------------------------------------------------------------
-def aviso_de_estado(estado: dict, momento: pd.Timestamp) -> None:
-    """Una franja arriba: alarma, probabilidad sobre el umbral o sin alarma."""
-    p, umbral, alarma = estado["probabilidad"], estado["umbral"], estado["alarma"]
+def franja_de_estado(estado: dict) -> str:
+    alarma, p, umbral = estado["alarma"], estado["probabilidad"], estado["umbral"]
     if alarma:
         inicio = pd.Timestamp(alarma["inicio"])
-        st.error(f"**Alarma** desde el {inicio:%d/%m a las %H:%M} · lleva {alarma['minutos']} minutos · "
-                 f"probabilidad {num(p)} (umbral {num(umbral)})", icon="🚨")
+        color, texto = COLOR["alarma"], (f"ALARMA · {alarma['patron']} · desde el {inicio:%d/%m a las %H:%M} · "
+                                         f"{duracion(alarma['minutos'])}")
     elif estado["supera_umbral"]:
-        st.warning(f"La probabilidad ({num(p)}) supera el umbral ({num(umbral)}). Si sigue así "
-                   "15 minutos, salta la alarma.", icon="⚠️")
+        color, texto = COLOR["aviso"], (f"AVISO · la probabilidad ({num(p)}) supera el umbral ({num(umbral)}): "
+                                        "si sigue así 15 minutos, salta la alarma")
     else:
-        st.success(f"Sin alarma · probabilidad {num(p)} (umbral {num(umbral)})", icon="✅")
-    minuto = pd.Timestamp(estado["minuto"])
-    if momento - minuto > pd.Timedelta(minutes=2):
-        st.info(f"Sin datos desde el {minuto:%d/%m a las %H:%M}: hay un hueco en el registro. "
-                "Se enseña el último minuto con datos.")
+        color, texto = COLOR["normal"], f"SIN ALARMA · probabilidad {num(p)} (umbral {num(umbral)})"
+    return (f"<div class='estado' style='background:{color}1f; color:{color}; border:1px solid {color}66'>"
+            f"{texto}</div>")
 
 
-def circuito(tramos: list, ultima: pd.Series | None) -> None:
-    """El circuito de aire, del motor al panel: la «pista» de la idea de F1.
+def tabla_de_alarmas(alarmas: list) -> str:
+    """Las alarmas hasta el momento, la más reciente arriba: la «clasificación»."""
+    if not alarmas:
+        return "<div class='subtitulo'>Todavía no ha saltado ninguna alarma en junio-julio.</div>"
+    filas = []
+    for n, a in reversed(list(enumerate(alarmas, 1))):
+        f = a["fichas"][0] if a["fichas"] else None
+        decision = a["decision"]
+        operario = ("pendiente" if decision is None
+                    else chip("avería confirmada", COLOR["alarma"]) if decision["averia"]
+                    else chip("falsa alarma", TENUE))
+        filas.append(
+            f"<tr class='{'activa' if a['activa'] else ''}'>"
+            f"<td>{n}</td><td>{pd.Timestamp(a['inicio']):%d/%m %H:%M}</td>"
+            f"<td>{'en curso · ' if a['activa'] else ''}{duracion(a['duracion_min'])}</td>"
+            f"<td>{a['patron']}</td>"
+            f"<td>{(f['ficha'] + ' · ' + f['titulo']) if f else 'ninguna ficha'}</td>"
+            f"<td>{chip(f['gravedad'], COLOR_GRAVEDAD.get(f['gravedad'], TENUE)) if f else ''}</td>"
+            f"<td>{num(a['prob_max'])}</td><td>{operario}</td></tr>")
+    return ("<table class='alarmas'><tr><th>#</th><th>Inicio</th><th>Duración</th><th>Patrón</th>"
+            "<th>Compatible con</th><th>Gravedad</th><th>P. máx.</th><th>Operario</th></tr>"
+            + "".join(filas) + "</table>")
 
-    Describe el último minuto; la firma (A o B) la da el asistente."""
-    extra = {}
-    if ultima is not None:
-        extra = {"Compresor": f"aceite {num(ultima['Oil_temperature'], 1)} °C"}
-    cajas = []
-    for t in tramos:
-        color = (PALETTE["danger"] if t["alerta"]
-                 else PALETTE["muted"] if t["estado"] == "parado" else PALETTE["secondary"])
-        decimales = 0 if t["unidad"] == "%" else 2
-        detalle = t["senal"] + (f" · {t['estado']}" if t["estado"] else "")
-        cajas.append(
-            f"<div class='tramo' style='border-color:{color}'>"
-            f"<div class='nombre'>{t['tramo']}</div>"
-            f"<div class='valor' style='color:{color}'>{num(t['valor'], decimales)} {t['unidad']}</div>"
-            f"<div class='detalle'>{detalle}</div>"
-            f"<div class='detalle'>{extra.get(t['tramo'], '&nbsp;')}</div></div>")
-    st.markdown(CSS_CIRCUITO + "<div class='circuito'>" + "<div class='flecha'>➜</div>".join(cajas)
-                + "</div>", unsafe_allow_html=True)
+
+def tarjetas(estado: dict, referencias: dict) -> str:
+    """Telemetría del minuto, al estilo de los indicadores del piloto."""
+    piezas = {p["pieza"]: p for p in estado["equipo"]}
+    motor, compresor, panel = piezas["Motor"], piezas["Compresor"], piezas["Panel neumático"]
+    p, umbral = estado["probabilidad"], estado["umbral"]
+    color_p = (COLOR["alarma"] if estado["alarma"] else COLOR["aviso"] if estado["supera_umbral"]
+               else "#f8fafc")
+
+    def barra(fraccion, color, marcas=()):
+        marcas_html = "".join(f"<div class='marca' style='left:{100 * m:.1f}%'></div>" for m in marcas)
+        return (f"<div class='barra'><div class='relleno' style='width:{100 * min(max(fraccion, 0), 1):.1f}%; "
+                f"background:{color}'></div>{marcas_html}</div>")
+
+    corriente_max = 7.0  # la ficha del dataset da 7 A en carga
+    lps = panel.get("lps")
+    return (
+        "<div class='tarjetas'>"
+        f"<div class='tarjeta'><div class='etiqueta'>Probabilidad</div>"
+        f"<div class='v' style='color:{color_p}'>{num(p)}</div>"
+        f"{barra(p, color_p, [umbral])}<div class='n'>umbral {num(umbral)}</div></div>"
+        f"<div class='tarjeta'><div class='etiqueta'>En carga (1 h)</div>"
+        f"<div class='v'>{num(compresor['valor'], 0)}<span class='u'>%</span></div>"
+        f"{barra(compresor['valor'] / 100, COLOR[compresor['nivel']], [referencias['carga_continua_pct'] / 100])}"
+        f"<div class='n'>{compresor['lectura']}</div></div>"
+        f"<div class='tarjeta'><div class='etiqueta'>Corriente</div>"
+        f"<div class='v'>{num(motor['valor'], 1)}<span class='u'>A</span></div>"
+        f"{barra(motor['valor'] / corriente_max, '#38bdf8', [referencias['corriente_parado_A'] / corriente_max, referencias['corriente_carga_A'] / corriente_max])}"
+        f"<div class='n'>motor {motor['lectura']}</div></div>"
+        f"<div class='tarjeta'><div class='etiqueta'>Aceite</div>"
+        f"<div class='v'>{num(compresor.get('aceite'), 1)}<span class='u'>°C</span></div>"
+        f"<div class='n' style='margin-top:.75rem'>temperatura del compresor</div></div>"
+        f"<div class='tarjeta' style='background:{COLOR['alarma'] + '33' if lps else '#101722'}; "
+        f"border-color:{COLOR['alarma'] if lps else '#1f2937'}'><div class='etiqueta'>LPS</div>"
+        f"<div class='v' style='color:{COLOR['alarma'] if lps else '#475569'}'>{'ACTIVO' if lps else 'inactivo'}</div>"
+        f"<div class='n'>presostato de baja (&lt; 7 bar)</div></div>"
+        "</div>")
 
 
-def graficas(serie: pd.DataFrame, alarmas: list, momento: pd.Timestamp,
-             umbral: float, referencias: dict) -> None:
-    """Probabilidad y las señales que separan las firmas, con las alarmas sombreadas."""
-    filas = [
-        ("probabilidad", "Probabilidad", PALETTE["violet"], umbral),
-        ("pct_carga_60min", "% en carga (1 h)", PALETTE["primary"], referencias["carga_continua_pct"]),
-        ("DV_pressure", "DV_pressure (bar)", SIGNAL_COLORS["DV_pressure"], referencias["dv_pressure_firma_a_bar"]),
-        ("TP3", "TP3 (bar)", SIGNAL_COLORS["TP3"], referencias["presion_lps_bar"]),
-        ("Motor_current", "Corriente (A)", SIGNAL_COLORS["Motor_current"], referencias["corriente_carga_A"]),
-    ]
-    fig = make_subplots(rows=len(filas), cols=1, shared_xaxes=True, vertical_spacing=0.035)
-    for i, (columna, titulo, color, referencia) in enumerate(filas, 1):
-        fig.add_trace(go.Scatter(x=serie["timestamp"], y=serie[columna], mode="lines", name=titulo,
-                                 line=dict(color=color, width=1.8)), row=i, col=1)
-        fig.add_hline(y=referencia, line_dash="dot", line_color=PALETTE["danger"] if i == 1 else PALETTE["muted"],
-                      line_width=1, row=i, col=1)
-        fig.update_yaxes(title_text=titulo, title_font_size=11, row=i, col=1)
-    fig.update_yaxes(range=[0, 1], row=1, col=1)
-    fig.update_yaxes(range=[0, 100], row=2, col=1)
+def _estilo(fig: go.Figure, alto: int) -> go.Figure:
+    fig.update_layout(template="plotly_dark", height=alto, margin=dict(l=6, r=6, t=26, b=6),
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      font=dict(color="#cbd5e1", size=11), separators=",.", hovermode="x unified",
+                      legend=dict(orientation="h", y=1.14, x=1, xanchor="right", bgcolor="rgba(0,0,0,0)"))
+    fig.update_xaxes(gridcolor=REJILLA, tickformat="%d/%m %H:%M", showline=False)
+    fig.update_yaxes(gridcolor=REJILLA, zeroline=False)
+    return fig
 
-    lps = serie[serie["LPS"] >= 0.5]  # el presostato de baja, sobre la curva de TP3
-    fig.add_trace(go.Scatter(x=lps["timestamp"], y=lps["TP3"], mode="markers", name="LPS activo",
-                             marker=dict(color=PALETTE["danger"], size=5, symbol="x")), row=4, col=1)
+
+def _sombrear(fig: go.Figure, alarmas: list, momento: pd.Timestamp, rotular: bool = False) -> None:
     for a in alarmas:
-        fig.add_vrect(x0=a["inicio"], x1=momento if a["activa"] else a["ultimo_minuto_sobre_umbral"],
-                      fillcolor=PALETTE["danger"], opacity=0.10, line_width=0, row="all", col=1)
+        fin = momento if a["activa"] else pd.Timestamp(a["ultimo_minuto_sobre_umbral"])
+        fig.add_vrect(x0=a["inicio"], x1=fin, fillcolor=COLOR["alarma"], opacity=0.12, line_width=0)
+        if rotular:
+            f = a["fichas"][0]["ficha"] if a["fichas"] else "sin ficha"
+            fig.add_annotation(x=a["inicio"], y=1.02, yref="paper", text=f"{a['patron']} · {f}",
+                               showarrow=False, xanchor="left", font=dict(color=COLOR["alarma"], size=11))
 
-    fig.update_layout(height=620, margin=dict(l=10, r=10, t=10, b=10), showlegend=False,
-                      hovermode="x unified", separators=",.")
-    fig.update_xaxes(tickformat="%d/%m %H:%M")
-    st.plotly_chart(fig, config={"displaylogo": False})
+
+def mostrar(fig: go.Figure) -> None:
+    st.plotly_chart(fig, theme=None, config={"displaylogo": False, "displayModeBar": False})
+
+
+def grafica_probabilidad(serie, alarmas, momento, umbral) -> go.Figure:
+    fig = go.Figure(go.Scatter(x=serie["timestamp"], y=serie["probabilidad"], mode="lines", name="probabilidad",
+                               line=dict(color="#a78bfa", width=2), fill="tozeroy",
+                               fillcolor="rgba(167,139,250,.10)"))
+    fig.add_hline(y=umbral, line_dash="dash", line_color=COLOR["alarma"], line_width=1.2,
+                  annotation_text=f"umbral {num(umbral)}", annotation_position="top left",
+                  annotation_font_color=COLOR["alarma"])
+    _sombrear(fig, alarmas, momento, rotular=True)
+    fig.update_yaxes(range=[0, 1.05], title_text="probabilidad de avería")
+    return _estilo(fig, 270)
+
+
+def grafica_presiones(serie, alarmas, momento, referencias) -> go.Figure:
+    fig = go.Figure()
+    for senal in ("TP3", "DV_pressure"):
+        fig.add_trace(go.Scatter(x=serie["timestamp"], y=serie[senal], mode="lines", name=senal,
+                                 line=dict(color=SIGNAL_COLORS[senal], width=1.8)))
+    fig.add_hline(y=referencias["presion_lps_bar"], line_dash="dot", line_color=TENUE, line_width=1,
+                  annotation_text="LPS < 7 bar", annotation_position="bottom right",
+                  annotation_font_color=TENUE)
+    fig.add_hline(y=referencias["dv_pressure_firma_a_bar"], line_dash="dot", line_color=TENUE, line_width=1)
+    _sombrear(fig, alarmas, momento)
+    fig.update_yaxes(title_text="bar")
+    return _estilo(fig, 215)
+
+
+def grafica_carga_y_lps(serie, alarmas, momento) -> go.Figure:
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=serie["timestamp"], y=100 * serie["DV_eletric"], mode="lines",
+                             name="válvula en carga", line=dict(color=COLOR["normal"], width=1.2, shape="hv"),
+                             fill="tozeroy", fillcolor="rgba(34,197,94,.15)"))
+    fig.add_trace(go.Scatter(x=serie["timestamp"], y=100 * serie["LPS"], mode="lines",
+                             name="LPS activo", line=dict(color=COLOR["alarma"], width=1.2, shape="hv"),
+                             fill="tozeroy", fillcolor="rgba(239,68,68,.25)"))
+    _sombrear(fig, alarmas, momento)
+    fig.update_yaxes(range=[0, 105], title_text="% del minuto")
+    return _estilo(fig, 165)
 
 
 def barras_de_motivos(motivos: list) -> go.Figure:
@@ -240,30 +346,71 @@ def barras_de_motivos(motivos: list) -> go.Figure:
     fig = go.Figure(go.Bar(
         x=[m["valor_shap"] for m in motivos],
         y=[f"{m['grupo']}<br><sub>{m['senal']} = {num(m['valor_senal'])}</sub>" for m in motivos],
-        orientation="h", marker_color=PALETTE["accent"],
-        text=[f"+{num(m['valor_shap'])}" for m in motivos], textposition="auto",
-    ))
-    fig.update_layout(height=80 + 55 * len(motivos), margin=dict(l=10, r=10, t=10, b=10),
-                      xaxis_title="Contribución a la probabilidad", separators=",.")
+        orientation="h", marker_color=COLOR["aviso"],
+        text=[f"+{num(m['valor_shap'])}" for m in motivos], textposition="auto"))
+    fig = _estilo(fig, 70 + 52 * len(motivos))
+    fig.update_layout(margin=dict(l=6, r=6, t=6, b=6), hovermode=False)
+    fig.update_xaxes(tickformat=None, title_text="contribución a la probabilidad")
     return fig
 
 
-def que_hacer(respuesta: dict) -> None:
-    """La respuesta del asistente a la alarma, con su plantilla fija."""
-    st.markdown(f"**Qué se ve** · en {respuesta['minutos']} minutos de alarma")
-    st.write(respuesta["se_ve"])
-    if not respuesta["compatibles"]:
-        st.warning("No lo sé: las señales no encajan con ningún patrón de la base de conocimiento.")
+# ---------------------------------------------------------------------------
+# Paneles del asistente
+# ---------------------------------------------------------------------------
+def panel_que_hacer(estado: dict, iso: str) -> None:
+    st.markdown("<div class='etiqueta'>Qué hacer</div>", unsafe_allow_html=True)
+    alarma = estado["alarma"]
+    if not alarma:
+        st.caption("No hay ninguna alarma activa. Cuando salte una, aquí aparecerán la avería con la que es "
+                   "compatible, qué comprobar y su gravedad, con sus fuentes.")
+        return
+    respuesta = api("/prescribe", momento=iso)
+    st.markdown(f"**Qué se ve** · en {respuesta['minutos']} minutos de alarma  \n{respuesta['se_ve']}")
+    if alarma["fichas"]:
+        chips = " ".join(chip(f"{f['ficha']} · {f['titulo']} · {f['gravedad'].lower()}",
+                              COLOR_GRAVEDAD.get(f["gravedad"], TENUE)) for f in alarma["fichas"])
+        st.markdown(f"**Compatible con** (patrón «{alarma['patron']}»; no es un diagnóstico)<br>{chips}",
+                    unsafe_allow_html=True)
+        st.markdown("**Qué comprobar**  \n" + "\n".join(f"- {v['texto']} {citas(v['fuentes'])}"
+                                                      for v in respuesta["comprobar"]))
     else:
-        st.markdown(f"**Compatible con** · patrón «{respuesta['patron']}»; no es un diagnóstico")
-        st.markdown("\n".join(f"- **{c['ficha']}** · {c['titulo']}" for c in respuesta["compatibles"]))
-        for titulo, vinetas in (("Qué comprobar", respuesta["comprobar"]), ("Gravedad", respuesta["gravedad"])):
-            st.markdown(f"**{titulo}**")
-            st.markdown("\n".join(f"- {v['texto']} {citas(v['fuentes'])}" for v in vinetas))
-    for aviso in respuesta["avisos"]:
-        st.caption(f"⚠️ {aviso}")
-    with st.expander("Respuesta completa, con las fuentes"):
+        st.warning("No lo sé: las señales no encajan con ningún patrón de la base de conocimiento.")
+
+    decision = alarma["decision"]
+    estado_decision = ("**pendiente**" if decision is None
+                       else f"**avería confirmada** (severidad {decision['severidad']})" if decision["averia"]
+                       else "**falsa alarma**")
+    st.markdown(f"**Tu decisión:** {estado_decision}")
+    confirmar, descartar = st.columns(2)
+    confirmar.button("Confirmar avería", on_click=_decidir, args=(iso, True), type="primary", width="stretch")
+    descartar.button("Falsa alarma", on_click=_decidir, args=(iso, False), width="stretch")
+    if st.session_state.get("aviso_decision"):
+        st.error(st.session_state.aviso_decision)
+    st.caption("Se guarda en la base (Historico_Incidencias). Una avería confirmada entra en la etiqueta "
+               "con la que se reentrenaría el modelo.")
+    with st.expander("Gravedad, avisos y respuesta completa"):
+        st.markdown("\n".join(f"- {v['texto']} {citas(v['fuentes'])}" for v in respuesta["gravedad"]))
+        for aviso in respuesta["avisos"]:
+            st.caption(f"⚠️ {aviso}")
         st.code(respuesta["texto"], language=None, wrap_lines=True)
+
+
+def panel_por_que(estado: dict, iso: str) -> None:
+    st.markdown("<div class='etiqueta'>Por qué ha saltado</div>", unsafe_allow_html=True)
+    if not (estado["alarma"] or estado["supera_umbral"]):
+        st.caption("Este minuto no supera el umbral: no hay nada que explicar.")
+        return
+    explicacion = api("/explain", momento=iso)
+    if explicacion["motivos_alarma"]:
+        st.caption("Motivos de la alarma: SHAP medio de sus 15 primeros minutos")
+        mostrar(barras_de_motivos(explicacion["motivos_alarma"]))
+    if explicacion["motivos_minuto"]:
+        st.caption(f"Motivos de este minuto ({pd.Timestamp(explicacion['minuto']):%H:%M})")
+        mostrar(barras_de_motivos(explicacion["motivos_minuto"]))
+    else:
+        st.caption("Este minuto no supera el umbral: no tiene motivos guardados.")
+    st.caption("Cada barra es lo que suma esa señal física a la probabilidad. El modelo parte de 0,50, y la "
+               "alarma exige llegar a 0,70.")
 
 
 def respuesta_a_pregunta(respuesta: dict) -> None:
@@ -272,62 +419,151 @@ def respuesta_a_pregunta(respuesta: dict) -> None:
                     f"(similitud {num(respuesta['puntuacion'])}, umbral {num(respuesta['umbral'])}).")
     for c in respuesta["compatibles"]:
         st.markdown(f"**{c['ficha']} · {c['titulo']}** (similitud {num(c['puntuacion'])})  \n"
-                    f"«{c['texto']}» {citas(c['fuentes'])}  \n"
-                    f"*En común con la pregunta: {', '.join(c['palabras'])}*")
+                    f"«{c['texto']}» {citas(c['fuentes'])}")
     for aviso in respuesta["avisos"]:
         st.caption(f"⚠️ {aviso}")
 
 
-def asistente(estado: dict, momento: pd.Timestamp) -> None:
+def panel_preguntar() -> None:
     ss = st.session_state
-    iso = momento.isoformat()
-    hacer, porque, preguntas = st.tabs(["Qué hacer", "Por qué", "Preguntar"])
-
-    with hacer:
-        if estado["alarma"]:
-            que_hacer(api("/prescribe", momento=iso))
-        else:
-            st.info("No hay ninguna alarma activa. Cuando salte una, aquí aparecerá con qué avería es "
-                    "compatible, qué comprobar y su gravedad, con sus fuentes.")
-
-    with porque:
-        if estado["alarma"] or estado["supera_umbral"]:
-            explicacion = api("/explain", momento=iso)
-            if explicacion["motivos_alarma"]:
-                st.markdown("**Motivos de la alarma** · SHAP medio de sus 15 primeros minutos")
-                st.plotly_chart(barras_de_motivos(explicacion["motivos_alarma"]), config={"displaylogo": False})
-            if explicacion["motivos_minuto"]:
-                st.markdown(f"**Motivos de este minuto** · {pd.Timestamp(explicacion['minuto']):%H:%M}")
-                st.plotly_chart(barras_de_motivos(explicacion["motivos_minuto"]), config={"displaylogo": False})
-            else:
-                st.caption("Este minuto no supera el umbral: no tiene motivos guardados.")
-        else:
-            st.info("Este minuto no supera el umbral: no hay nada que explicar.")
-        st.caption("Cada barra es lo que suma esa señal física a la probabilidad de avería. El modelo "
-                   "parte de 0,50, y la alarma exige llegar a 0,70.")
-
-    with preguntas:
-        for pregunta, respuesta in ss.preguntas:
-            with st.chat_message("user"):
-                st.write(pregunta)
-            with st.chat_message("assistant"):
-                respuesta_a_pregunta(respuesta)
-        nueva = st.chat_input("Por ejemplo: ¿por qué el compresor no para de cargar?")
-        if nueva:
-            ss.preguntas.append((nueva, preguntar(nueva)))
-            st.rerun()
+    st.markdown("<div class='etiqueta'>Pregunta al asistente</div>", unsafe_allow_html=True)
+    for pregunta, respuesta in ss.preguntas[-3:]:
+        with st.chat_message("user"):
+            st.write(pregunta)
+        with st.chat_message("assistant"):
+            respuesta_a_pregunta(respuesta)
+    nueva = st.chat_input("Por ejemplo: ¿por qué el compresor no para de cargar?")
+    if nueva:
+        ss.preguntas.append((nueva, preguntar(nueva)))
+        st.rerun(scope="fragment")
 
 
 # ---------------------------------------------------------------------------
 # La página
 # ---------------------------------------------------------------------------
-st.set_page_config(page_title="MetroPT-3 · Mantenimiento", page_icon="🚆", layout="wide")
+def panel(resumen: dict) -> None:
+    """Todo lo que depende del reloj. Es un fragmento: mientras se reproduce, se
+    vuelve a dibujar solo esto, una vez por segundo."""
+    ss = st.session_state
+    if ss.pop("reiniciar", False):
+        st.rerun()  # la página entera, para cambiar el intervalo de refresco
+    if ss.reproduciendo:
+        if ss.momento >= ss.fin:
+            ss.reproduciendo = False
+            st.rerun()
+        ss.momento = _limitar(ss.momento + pd.Timedelta(minutes=VELOCIDADES[ss.velocidad]))
+
+    momento = ss.momento
+    iso = momento.isoformat()
+    referencias = resumen["referencias"]
+    estado = api("/predict", momento=iso)
+    alarmas = api("/alarmas", momento=iso)
+    desde = max(momento - pd.Timedelta(hours=VENTANAS[ss.ventana]), ss.inicio)
+    serie = pd.DataFrame(api("/serie", desde=desde.isoformat(), hasta=iso))
+    if not serie.empty:
+        serie["timestamp"] = pd.to_datetime(serie["timestamp"])
+        # Los minutos sin datos, como huecos: las líneas no los cruzan.
+        serie = (serie.set_index("timestamp").reindex(pd.date_range(desde.floor("min"), momento, freq="min"))
+                 .rename_axis("timestamp").reset_index())
+    en_ventana = [a for a in alarmas if a["activa"] or pd.Timestamp(a["ultimo_minuto_sobre_umbral"]) >= desde]
+
+    # --- Cabecera: título, estado y alarmas («clasificación»)
+    cabecera, clasificacion = st.columns([1.3, 3], gap="medium")
+    with cabecera:
+        st.markdown("<p class='titulo'>APU · Tren de Metro do Porto</p>"
+                    "<p class='subtitulo'>Unidad de producción de aire · MetroPT-3 · reproducción de "
+                    f"junio y julio de 2020 · <b>{momento:%d/%m/%Y %H:%M}</b></p>"
+                    + franja_de_estado(estado), unsafe_allow_html=True)
+        leyenda = "".join(f"<span><span class='punto' style='background:{COLOR[n]}'></span>{t}</span>"
+                          for n, t in (("normal", "normal"), ("aviso", "aviso"), ("alarma", "alarma"),
+                                       ("parado", "parado")))
+        st.markdown(f"<div class='leyenda'>{leyenda}</div>", unsafe_allow_html=True)
+    with clasificacion:
+        st.markdown("<div class='etiqueta'>Alarmas hasta este momento</div>" + tabla_de_alarmas(alarmas),
+                    unsafe_allow_html=True)
+
+    # --- Controles del reloj, en una barra, como en un reproductor
+    with st.container(border=True):
+        boton, velocidad, dia, hora, botones, ventana, reloj = st.columns(
+            [1.35, 2.1, 1.25, .9, 2.3, 1.45, 1.9], vertical_alignment="bottom")
+        boton.button("❚❚  Pausa" if ss.reproduciendo else "▶  Reproducir", on_click=_alternar,
+                     type="primary", width="stretch")
+        velocidad.segmented_control("Velocidad", list(VELOCIDADES), key="velocidad", required=True)
+        # Los selectores de día y hora siguen al reloj; se fijan antes de dibujarlos.
+        ss.fecha, ss.hora = momento.date(), momento.time()
+        dia.date_input("Día", key="fecha", min_value=ss.inicio.date(), max_value=ss.fin.date(),
+                       format="DD/MM/YYYY", on_change=_desde_selectores)
+        hora.time_input("Hora", key="hora", step=60, on_change=_desde_selectores)
+        for columna, (etiqueta, minutos) in zip(botones.columns(4, gap="small"),
+                                                [("−1 h", -60), ("−10'", -10), ("+10'", 10), ("+1 h", 60)]):
+            columna.button(etiqueta, on_click=_mover, args=(minutos,), width="stretch")
+        ventana.segmented_control("Gráficas", list(VENTANAS), key="ventana", required=True)
+        reloj.markdown(f"<div class='reloj'>{momento:%d/%m/%Y · %H:%M}</div>", unsafe_allow_html=True)
+        st.pills("Momentos con historia", list(MOMENTOS), key="elegido", on_change=_ir_a_momento)
+        if ss.get("explicacion"):
+            st.caption(ss.explicacion)
+
+    # --- Esquema del equipo y probabilidad, a la izquierda; telemetría, a la derecha
+    izquierda, derecha = st.columns([3, 2], gap="medium")
+    with izquierda:
+        with st.container(border=True):
+            st.markdown(f"<div class='etiqueta'>Estado del equipo · minuto "
+                        f"{pd.Timestamp(estado['minuto']):%H:%M} · el aire circula de izquierda a derecha</div>",
+                        unsafe_allow_html=True)
+            st.markdown(como_imagen(esquema(estado["equipo"])), unsafe_allow_html=True)
+            st.caption("**Rojo:** alarma en la pieza que señala el asistente, con gravedad «Alta» en su ficha. "
+                       "**Naranja:** aviso; una señal fuera de lo normal, o una avería de gravedad baja o sin "
+                       "determinar. **Gris:** motor parado. El trazo azul que se mueve es el aire, con el "
+                       "compresor en carga.")
+            if momento - pd.Timestamp(estado["minuto"]) > pd.Timedelta(minutes=2):
+                st.info(f"Sin datos desde las {pd.Timestamp(estado['minuto']):%H:%M}: hay un hueco en el "
+                        "registro, y se enseña el último minuto con datos.")
+        with st.container(border=True):
+            st.markdown(f"<div class='etiqueta'>Probabilidad de avería frente al umbral · últimas {ss.ventana}"
+                        "</div>", unsafe_allow_html=True)
+            if serie.empty:
+                st.caption("No hay datos en este tramo.")
+            else:
+                mostrar(grafica_probabilidad(serie, en_ventana, momento, estado["umbral"]))
+    with derecha:
+        with st.container(border=True):
+            st.markdown("<div class='etiqueta'>Telemetría del minuto</div>" + tarjetas(estado, referencias),
+                        unsafe_allow_html=True)
+            if not serie.empty:
+                st.markdown(f"<div class='etiqueta' style='margin-top:.8rem'>Presiones · últimas {ss.ventana}</div>",
+                            unsafe_allow_html=True)
+                mostrar(grafica_presiones(serie, en_ventana, momento, referencias))
+                st.markdown("<div class='etiqueta'>Válvula en carga y presostato de baja</div>",
+                            unsafe_allow_html=True)
+                mostrar(grafica_carga_y_lps(serie, en_ventana, momento))
+
+    # --- El asistente
+    hacer, porque, preguntar_col = st.columns([1.25, 1, 1], gap="medium")
+    with hacer:
+        with st.container(border=True):
+            panel_que_hacer(estado, iso)
+    with porque:
+        with st.container(border=True):
+            panel_por_que(estado, iso)
+    with preguntar_col:
+        with st.container(border=True):
+            panel_preguntar()
+
+    modelo = resumen["modelo"]
+    st.caption(f"Datos: MetroPT-3 (UCI), telemetría real de 2020 reproducida con un reloj simulado · Modelo: "
+               f"{modelo['algoritmo']} v{modelo['version']}, umbral {num(modelo['umbral'])} · Asistente: "
+               f"{resumen['fichas']} fichas con fuente · API: {API_URL}")
+
+
+st.set_page_config(page_title="APU · MetroPT-3", page_icon="🚆", layout="wide",
+                   initial_sidebar_state="collapsed")
+st.html(CSS)
 
 try:
     resumen = api("/")
 except requests.ConnectionError:
-    st.error(f"No hay conexión con la API en {API_URL}. Arráncala antes, en PowerShell y desde la raíz "
-             "del proyecto (tarda unos 15 segundos), y recarga esta página:")
+    st.error(f"No hay conexión con la API en {API_URL}. Arráncala antes, en PowerShell y desde la raíz del "
+             "proyecto (tarda unos 15 segundos), y recarga esta página:")
     st.code(".venv/Scripts/python -m uvicorn api.main:app", language="bash")
     st.stop()
 
@@ -336,50 +572,17 @@ if "momento" not in ss:
     ss.inicio = pd.Timestamp(resumen["periodo"]["inicio"])
     ss.fin = pd.Timestamp(resumen["periodo"]["fin"])
     ss.momento = pd.Timestamp(INICIO_RELOJ)
+    # Se puede abrir directamente en un minuto, con un enlace como
+    # http://localhost:8501/?momento=2020-07-15T17:21 (útil en la defensa).
+    if "momento" in st.query_params:
+        try:
+            ss.momento = _limitar(pd.Timestamp(st.query_params["momento"]).floor("min"))
+        except ValueError:
+            pass
+    ss.reproduciendo = False
+    ss.velocidad = "1 min/s"
+    ss.ventana = "6 h"
     ss.preguntas = []
-# Los selectores de día y hora siguen al reloj; se fijan antes de dibujarlos.
-ss.fecha, ss.hora = ss.momento.date(), ss.momento.time()
 
-barra_lateral(resumen)
-
-momento = ss.momento
-iso = momento.isoformat()
-estado = api("/predict", momento=iso)
-desde = max(momento - pd.Timedelta(hours=VENTANAS[ss.ventana]), ss.inicio)
-serie = pd.DataFrame(api("/serie", desde=desde.isoformat(), hasta=iso))
-if not serie.empty:
-    serie["timestamp"] = pd.to_datetime(serie["timestamp"])
-    # Minutos sin datos como huecos, para que las líneas no los crucen.
-    serie = (serie.set_index("timestamp").reindex(pd.date_range(desde.floor("min"), momento, freq="min"))
-             .rename_axis("timestamp").reset_index())
-alarmas = [a for a in api("/alarmas", momento=iso)
-           if pd.Timestamp(a["ultimo_minuto_sobre_umbral"]) >= desde or a["activa"]]
-
-st.title("Compresor de la APU · MetroPT-3")
-st.caption(f"Reproducción de junio y julio de 2020 · **{momento:%d/%m/%Y, %H:%M}**")
-aviso_de_estado(estado, momento)
-
-probabilidad, pista = st.columns([1, 6], vertical_alignment="center")
-probabilidad.metric("Probabilidad", num(estado["probabilidad"]), border=True,
-                    help=f"Probabilidad de avería según el Random Forest. La alarma exige "
-                         f"{num(estado['umbral'])} durante 15 minutos.")
-with pista:
-    ultima = serie.dropna(subset=["TP3"]).iloc[-1] if not serie.empty and serie["TP3"].notna().any() else None
-    circuito(estado["circuito"], ultima)
-
-izquierda, derecha = st.columns([3, 2], gap="medium")
-with izquierda:
-    st.subheader(f"Últimas {ss.ventana}")
-    if serie.empty:
-        st.info("No hay datos en este tramo.")
-    else:
-        graficas(serie, alarmas, momento, estado["umbral"], resumen["referencias"])
-with derecha:
-    st.subheader("Asistente")
-    asistente(estado, momento)
-
-# Reproducción: avanza el reloj y vuelve a dibujar la página.
-if ss.reproduciendo and ss.momento < ss.fin:
-    time.sleep(1)
-    ss.momento = min(ss.momento + pd.Timedelta(minutes=VELOCIDADES[ss.velocidad]), ss.fin)
-    st.rerun()
+# Mientras se reproduce, el panel se vuelve a dibujar solo, cada segundo.
+st.fragment(panel, run_every=1.0 if ss.reproduciendo else None)(resumen)

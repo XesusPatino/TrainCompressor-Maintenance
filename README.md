@@ -33,8 +33,8 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Isolation Forest (detección de anomalías) | **completado** — [`notebooks/05_isolation_forest.ipynb`](notebooks/05_isolation_forest.ipynb); no aporta como alarma |
 | SHAP sobre ambos modelos | **completado** — [`notebooks/06_shap.ipynb`](notebooks/06_shap.ipynb) |
 | Asistente RAG prescriptivo | **completado**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)), buscadores y su evaluación ([`notebooks/07_rag.ipynb`](notebooks/07_rag.ipynb)) y respuesta con plantilla ([`notebooks/08_asistente.ipynb`](notebooks/08_asistente.ipynb)). Queda la revisión técnica de las fichas por el autor. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
-| API REST (FastAPI) | **en curso**: junio-julio reproducidos desde la base ([`src/models/replay.py`](src/models/replay.py)), con el mismo resultado que el notebook 04; API con `/predict`, `/explain` y `/prescribe` sobre un reloj simulado ([`api/main.py`](api/main.py), lógica en [`src/sistema.py`](src/sistema.py)), verificada contra el notebook 08 |
-| Dashboard (Streamlit) | **en curso**: primera versión ([`dashboard/app.py`](dashboard/app.py)) con reloj simulado, circuito de aire, gráficas y el asistente; solo habla con la API |
+| API REST (FastAPI) | **completado**: junio-julio reproducidos desde la base ([`src/models/replay.py`](src/models/replay.py)), con el mismo resultado que el notebook 04; API con `/predict`, `/explain` y `/prescribe` sobre un reloj simulado, verificada contra el notebook 08, y `/confirmar` para que el operario confirme o descarte cada alarma ([`api/main.py`](api/main.py), lógica en [`src/sistema.py`](src/sistema.py)) |
+| Dashboard (Streamlit) | **en curso**: versión 2 ([`dashboard/app.py`](dashboard/app.py)), un panel de telemetría en oscuro: esquema de la unidad de producción de aire con cada pieza en rojo o naranja según la alarma y la gravedad de su ficha, alarmas con la decisión del operario, gráficas, reloj simulado y asistente. Solo habla con la API |
 
 ## El dataset
 
@@ -176,8 +176,8 @@ Requiere Python 3.11. **Usar siempre este `.venv`**: las versiones de `requireme
 ```
 
 - Los tres primeros montan la base, cargan las fichas y reproducen junio-julio de 2020. Tardan unos dos minutos en total, y basta con hacerlo una vez.
-- El cuarto arranca la API, en unos 15 segundos. Su documentación, donde se puede probar cada endpoint, está en http://localhost:8000/docs.
+- El cuarto arranca la API, en unos 15 segundos. Su documentación, donde se puede probar cada endpoint, está en http://localhost:8000/docs. Carga las predicciones al arrancar: si se repite la reproducción, hay que reiniciarla.
 - Todas las consultas a la API llevan un `momento` de 2020, el reloj simulado: por ejemplo, `http://localhost:8000/prescribe?momento=2020-07-15T17:21`.
-- El último, en otro terminal y con la API ya arrancada, abre el dashboard en http://localhost:8501.
+- El último, en otro terminal y con la API ya arrancada, abre el dashboard en http://localhost:8501. **Qué es cada parte y cómo se usa, en la [guía del dashboard](docs/guia-dashboard.md).**
 
 El dataset debe estar en `../MetroPT3(AirCompressor).csv` respecto a esta carpeta. Se descarga del [repositorio de UCI](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset).

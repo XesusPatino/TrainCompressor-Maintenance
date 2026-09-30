@@ -13,6 +13,11 @@ headless = true
 address = "localhost"
 
 [theme]
-# Claro y con el azul de src/viz.py, como las figuras de la memoria.
-base = "light"
-primaryColor = "#2563eb"
+# Oscuro, como un panel de telemetría (decisión del autor del 30/09/2026):
+# los rojos y naranjas de las alarmas destacan más. Las figuras de la
+# memoria siguen siendo claras (src/viz.py).
+base = "dark"
+primaryColor = "#3b82f6"
+backgroundColor = "#0b0e14"
+secondaryBackgroundColor = "#141a24"
+textColor = "#e5e7eb"

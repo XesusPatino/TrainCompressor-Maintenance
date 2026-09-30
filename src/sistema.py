@@ -8,9 +8,12 @@ simulado**: cada consulta lleva un `momento`, y la respuesta usa solo lo que
 el sistema sabía en ese minuto. Nunca mira datos posteriores.
 
 - **Las predicciones y sus motivos por minuto se leen de la base**, donde los
-  dejó la reproducción (`src/models/replay.py`). En un sistema real, ese
-  mismo código correría cada minuto sobre la lectura nueva: cambia cuándo se
-  ejecuta, no cómo.
+  dejó la reproducción (`src/models/replay.py`). Las predicciones se leen una
+  vez, al arrancar: no cambian mientras la API está en marcha, y leerlas en
+  cada consulta hacía que la reproducción del dashboard fuera a la mitad de
+  velocidad. **Si se repite la reproducción, hay que reiniciar la API.** En un
+  sistema real, el código de la reproducción correría cada minuto sobre la
+  lectura nueva: cambia cuándo se ejecuta, no cómo.
 - **Una alarma** es la política común de 60 y 15 minutos aplicada a las
   decisiones guardadas hasta ese momento (`clase_predicha`). Se confirma a
   los 15 minutos y sigue activa hasta que pasa una hora sin superar el
@@ -22,6 +25,12 @@ el sistema sabía en ese minuto. Nunca mira datos posteriores.
 - **La respuesta del asistente** usa las fichas guardadas en la base, que
   son el texto auditado, y se actualiza con los minutos que lleva la alarma:
   la firma B tarda en verse (`notebooks/08_asistente.ipynb`).
+- **El estado de cada pieza del equipo** (`equipo()`), para el esquema del
+  dashboard: lo que se ve en el minuto y, si hay alarma, la pieza que señala
+  el asistente, en rojo o en naranja según la gravedad de su ficha.
+- **La decisión del operario** (`confirmar()`) es lo único que escribe: la
+  alarma confirmada o descartada queda en `Historico_Incidencias`. Es el
+  bucle de retroalimentación de la arquitectura.
 
 Al crearse, `Sistema` carga el modelo activo, la tabla de variables del
 periodo reproducido (calculada desde la base) y las fichas. Tarda unos 30
@@ -31,6 +40,7 @@ segundos, una sola vez.
 from __future__ import annotations
 
 import math
+import re
 from contextlib import closing
 
 import numpy as np
@@ -48,7 +58,14 @@ from src.data.ingest_sql import conectar, id_equipo
 from src.models.evaluation import mask_to_episodes
 from src.models.replay import PERIODO, modelo_activo, tabla_del_periodo
 from src.models.supervised import SIGNATURE_DV_PRESSURE
-from src.rag.alarm import CORRIENTE_CARGA, CORRIENTE_PARADO, PRESION_LPS
+from src.rag.alarm import (
+    CORRIENTE_CARGA,
+    CORRIENTE_PARADO,
+    FICHAS_POR_PATRON,
+    PRESION_LPS,
+    estado_senales,
+    patron,
+)
 from src.rag.answer import como_texto, responder_alarma, responder_pregunta
 from src.rag.knowledge import fragmentos, fuentes_del_catalogo
 from src.rag.retrieval import BuscadorTFIDF
@@ -67,17 +84,48 @@ DIAS_MAX_SERIE = 7
 # experimento 03) y de `alarm.estado_senales()`.
 CARGA_CONTINUA_PCT = 50
 
-# La señal que se enseña en cada tramo del circuito de aire, en el orden en
-# que circula el aire (`SUBSYSTEM_ORDER`). En el compresor, el % en carga de
-# la última hora, que resume el ciclo mejor que `TP2`.
-SENAL_DEL_TRAMO = {
+# Las piezas del equipo, en el orden en que circula el aire, con la señal que
+# se enseña en cada una. Las seis primeras son los subsistemas de la ficha
+# del dataset (`SUBSYSTEM_ORDER`); en el compresor, el % en carga de la
+# última hora, que resume el ciclo mejor que `TP2`. La última es la tubería
+# que lleva el aire del panel a frenos, suspensión y puertas: no tiene
+# sensor, y solo cambia de color cuando una alarma apunta a ella (F2).
+TUBERIA = "Tubería de consumidores"
+SENAL_DE_LA_PIEZA = {
     "Motor": "Motor_current",
     "Compresor": "pct_carga_60min",
     "Separador ciclónico": "H1",
     "Torres secadoras": "DV_pressure",
     "Depósitos": "Reservoirs",
     "Panel neumático": "TP3",
+    TUBERIA: None,
 }
+PIEZAS = SUBSYSTEM_ORDER + [TUBERIA]
+
+# En qué pieza se ve cada ficha del asistente, según su título. F6 (caída del
+# bloque digital) es un fallo de la adquisición, no del equipo, y F8 es el
+# glosario.
+FICHA_EN_PIEZA = {
+    "F1": "Torres secadoras",   # fuga de aire por las purgas del secador
+    "F2": TUBERIA,              # fuga de aire en la tubería de los consumidores
+    "F3": "Compresor",          # fuga de aceite del compresor
+    "F4": "Compresor",          # arranque tras una parada
+    "F5": "Motor",              # «en carga» con el motor parado
+    "F7": "Compresor",          # carga casi permanente sin firma
+}
+
+# Niveles de cada pieza, de menos a más grave. «Parado» es el motor sin
+# corriente: no es un fallo, pero se distingue del funcionamiento normal.
+RANGO = {"normal": 0, "parado": 0, "aviso": 1, "alarma": 2}
+
+# La gravedad de una ficha es la palabra con la que empieza la primera viñeta
+# de su sección «Gravedad» (docs/rag/fichas/): Alta (F1-F3), Baja (F4-F6) o
+# Sin determinar (F7).
+_GRAVEDAD = re.compile(r"^(Alta|Media|Baja|Sin determinar)")
+
+# Historico_Incidencias solo admite baja, media o alta en `severidad`: una
+# avería de gravedad «sin determinar» se guarda como media.
+SEVERIDAD_SQL = {"Alta": "alta", "Media": "media", "Baja": "baja"}
 
 
 def _python(valor):
@@ -95,51 +143,85 @@ def _python(valor):
     return valor
 
 
-def circuito(fila: pd.Series) -> list:
-    """Estado de cada tramo del circuito de aire en un minuto, para el dashboard.
+def gravedad(ficha: dict) -> str | None:
+    """«Alta», «Baja» o «Sin determinar», tal como lo dice la ficha."""
+    for texto, _ in ficha["secciones"].get("Gravedad", []):
+        encontrada = _GRAVEDAD.match(texto)
+        if encontrada:
+            return encontrada.group(1)
+    return None
 
-    Se juzga con los mismos umbrales que el asistente (`src/rag/alarm.py`), y
-    se marca como alerta lo que puede delatar una avería:
+
+def equipo(fila: pd.Series, fichas_alarma: list = ()) -> list:
+    """Estado de cada pieza del equipo en un minuto, para el esquema del dashboard.
+
+    **Lo que se ve en el minuto** se juzga con los mismos umbrales que el
+    asistente (`src/rag/alarm.py`), y es un **aviso** (naranja) si puede
+    delatar una avería:
     - el compresor que casi no para (lo común a todas las averías);
     - `DV_pressure` alta con el compresor en carga (en las torres);
     - `TP3` por debajo de 7 bar o `LPS` activo (en el panel).
 
-    **Describe, no diagnostica.** Un minuto no basta para decir «firma A» o
-    «firma B»: eso lo hace el asistente con el patrón de los minutos de la
-    alarma. El 8 de junio, por ejemplo, `LPS` sigue activo mientras se
-    recargan los depósitos y `DV_pressure` está alta: la alarma es de firma
-    A, no de B. El motor no es alerta por sí mismo: parado, en vacío o en
-    carga son estados normales.
+    Describe, no diagnostica: el 8 de junio `LPS` sigue activo mientras se
+    recargan los depósitos, y la avería es de firma A.
+
+    **Si hay una alarma confirmada**, el diagnóstico es el del asistente: la
+    pieza de la primera ficha compatible pasa a **alarma** (rojo) si su
+    ficha dice gravedad «Alta», y a aviso si dice «Baja» o «Sin
+    determinar»; las demás fichas compatibles, a aviso. Así la firma A
+    enciende las torres (F1), y la B la tubería de consumidores (F2), con
+    las torres en naranja porque F1 también es compatible.
+
+    Args:
+        fila: el minuto de la tabla de variables.
+        fichas_alarma: fichas compatibles con la alarma activa, en orden,
+            cada una con `ficha`, `titulo` y `gravedad` (`Sistema._diagnostico`).
     """
     en_carga = fila["DV_eletric"] > 0.5
     corriente = fila["Motor_current"]
     tp3_baja, lps = fila["TP3"] < PRESION_LPS, fila["LPS"] >= 0.5
-    estados = {
-        "Motor": ("parado" if corriente < CORRIENTE_PARADO
-                  else "vacío" if corriente < CORRIENTE_CARGA else "carga", False),
-        "Compresor": (("casi no para", True) if fila["pct_carga_60min"] >= CARGA_CONTINUA_PCT
-                      else ("alterna carga y vacío", False)),
-        "Separador ciclónico": ("", False),
-        "Torres secadoras": (("alta en carga", True)
+    lecturas = {
+        "Motor": (("parado", "parado") if corriente < CORRIENTE_PARADO
+                  else ("vacío", "normal") if corriente < CORRIENTE_CARGA else ("carga", "normal")),
+        "Compresor": (("casi no para", "aviso") if fila["pct_carga_60min"] >= CARGA_CONTINUA_PCT
+                      else ("alterna carga y vacío", "normal")),
+        "Separador ciclónico": ("", "normal"),
+        "Torres secadoras": (("alta en carga", "aviso")
                              if en_carga and fila["DV_pressure"] > SIGNATURE_DV_PRESSURE
-                             else ("normal", False) if en_carga else ("compresor en vacío", False)),
-        "Depósitos": ("", False),
+                             else ("normal", "normal") if en_carga else ("compresor en vacío", "normal")),
+        "Depósitos": ("", "normal"),
         "Panel neumático": (f"{'baja' if tp3_baja else 'normal'}, LPS {'activo' if lps else 'inactivo'}",
-                            bool(tp3_baja or lps)),
+                            "aviso" if tp3_baja or lps else "normal"),
+        TUBERIA: ("sin sensor", "normal"),
     }
-    tramos = []
-    for tramo in SUBSYSTEM_ORDER:
-        senal = SENAL_DEL_TRAMO[tramo]
-        estado, alerta = estados[tramo]
-        tramos.append({
-            "tramo": tramo,
+    piezas = {}
+    for nombre in PIEZAS:
+        senal = SENAL_DE_LA_PIEZA[nombre]
+        lectura, nivel = lecturas[nombre]
+        piezas[nombre] = {
+            "pieza": nombre,
             "senal": senal,
-            "valor": fila[senal],
-            "unidad": "%" if senal == "pct_carga_60min" else SIGNAL_INFO[senal]["unidad"],
-            "estado": estado,
-            "alerta": alerta,
-        })
-    return tramos
+            "valor": None if senal is None else fila[senal],
+            "unidad": ("" if senal is None else "%" if senal == "pct_carga_60min"
+                       else SIGNAL_INFO[senal]["unidad"]),
+            "lectura": lectura,
+            "nivel": nivel,
+            "ficha": None,
+        }
+    # Dos lecturas más, para el dibujo: el aceite, en el compresor, y el
+    # presostato de baja, en el panel.
+    piezas["Compresor"]["aceite"] = fila["Oil_temperature"]
+    piezas["Panel neumático"]["lps"] = bool(lps)
+
+    for i, ficha in enumerate(fichas_alarma):
+        pieza = piezas.get(FICHA_EN_PIEZA.get(ficha["ficha"]))
+        if pieza is None:
+            continue
+        nivel = "alarma" if i == 0 and ficha["gravedad"] == "Alta" else "aviso"
+        if RANGO[nivel] >= RANGO[pieza["nivel"]]:
+            pieza["nivel"] = nivel
+        pieza["ficha"] = {**ficha, "principal": i == 0}
+    return list(piezas.values())
 
 
 class Sistema:
@@ -163,6 +245,7 @@ class Sistema:
         ts = self.tabla[TIMESTAMP_COL]
         self.inicio, self.fin = ts.min(), ts.max()
         self._motivos = {}  # motivos de cada alarma, por su inicio
+        self._todas = self._leer_predicciones()
 
     # -----------------------------------------------------------------------
     # Acceso a la base
@@ -181,20 +264,24 @@ class Sistema:
                              f"desde {inicio:%Y-%m-%d} hasta antes de {fin:%Y-%m-%d}")
         return momento
 
-    def _predicciones(self, momento: pd.Timestamp, desde=None) -> pd.DataFrame:
-        """Las predicciones guardadas del modelo activo hasta `momento`, incluido."""
-        sql = ("SELECT timestamp_dato, CAST(probabilidad AS FLOAT), clase_predicha "
-               "FROM dbo.Predicciones_ML WHERE equipo_id = ? AND modelo_id = ? AND timestamp_dato <= ?")
-        parametros = [self.equipo, self.modelo_id, momento.to_pydatetime()]
-        if desde is not None:
-            sql += " AND timestamp_dato >= ?"
-            parametros.append(pd.Timestamp(desde).to_pydatetime())
-        filas = self._consulta(sql + " ORDER BY timestamp_dato", *parametros)
+    def _leer_predicciones(self) -> pd.DataFrame:
+        """Todas las predicciones guardadas del modelo activo, una sola vez, al arrancar."""
+        filas = self._consulta(
+            "SELECT timestamp_dato, CAST(probabilidad AS FLOAT), clase_predicha FROM dbo.Predicciones_ML "
+            "WHERE equipo_id = ? AND modelo_id = ? ORDER BY timestamp_dato", self.equipo, self.modelo_id)
         p = pd.DataFrame.from_records([tuple(f) for f in filas],
                                       columns=[TIMESTAMP_COL, "probabilidad", "clase"])
         p[TIMESTAMP_COL] = pd.to_datetime(p[TIMESTAMP_COL])
         p["clase"] = p["clase"].astype(bool)
         return p
+
+    def _predicciones(self, momento: pd.Timestamp, desde=None) -> pd.DataFrame:
+        """Las predicciones guardadas del modelo activo hasta `momento`, incluido."""
+        ts = self._todas[TIMESTAMP_COL]
+        dentro = ts <= momento
+        if desde is not None:
+            dentro &= ts >= pd.Timestamp(desde)
+        return self._todas[dentro].reset_index(drop=True)
 
     # -----------------------------------------------------------------------
     # Alarmas
@@ -229,6 +316,30 @@ class Sistema:
                                                   (inicio, alarma["ultimo_minuto_sobre_umbral"]))
         return self._motivos[inicio]
 
+    def _diagnostico(self, alarma: dict, minutos: int) -> tuple[str, list]:
+        """Patrón de señales de una alarma y sus fichas compatibles, como el asistente.
+
+        Con los `minutos` que se han visto de la alarma: para una alarma
+        activa, los que lleva; para una cerrada, su duración.
+
+        Returns:
+            (patrón, [{ficha, titulo, gravedad}, ...]).
+        """
+        estado = estado_senales(self.tabla, (alarma["inicio"], alarma["ultimo_minuto_sobre_umbral"]),
+                                minutos)
+        patron_senales = patron(estado)
+        fichas = [{"ficha": f, "titulo": self.fichas[f]["titulo"], "gravedad": gravedad(self.fichas[f])}
+                  for f in FICHAS_POR_PATRON[patron_senales]]
+        return patron_senales, fichas
+
+    def _decisiones(self) -> dict:
+        """Las decisiones del operario, por el inicio de la alarma."""
+        filas = self._consulta(
+            "SELECT fecha_inicio, confirmada, severidad, fecha_registro FROM dbo.Historico_Incidencias "
+            "WHERE equipo_id = ? AND origen = N'confirmacion_operario'", self.equipo)
+        return {pd.Timestamp(f[0]): {"averia": bool(f[1]), "severidad": f[2],
+                                     "registrada": pd.Timestamp(f[3])} for f in filas}
+
     # -----------------------------------------------------------------------
     # Lo que sirve la API
     # -----------------------------------------------------------------------
@@ -256,7 +367,7 @@ class Sistema:
 
     def estado(self, momento) -> dict:
         """`/predict`: la predicción del último minuto con datos, la alarma activa, si la hay,
-        y el estado de cada tramo del circuito de aire en ese minuto."""
+        con su diagnóstico, y el estado de cada pieza del equipo en ese minuto."""
         momento = self._momento(momento)
         p = self._predicciones(momento)
         if p.empty:
@@ -264,6 +375,12 @@ class Sistema:
         ultima = p.iloc[-1]
         ts = self.tabla[TIMESTAMP_COL]
         fila = self.tabla.iloc[ts.searchsorted(ultima[TIMESTAMP_COL], side="right") - 1]
+        alarma = self._alarma_activa(momento, p)
+        fichas = []
+        if alarma is not None:
+            alarma["patron"], fichas = self._diagnostico(alarma, alarma["minutos"])
+            alarma["fichas"] = fichas
+            alarma["decision"] = self._decisiones().get(alarma["inicio"])
         return _python({
             "momento": momento,
             "minuto": ultima[TIMESTAMP_COL],
@@ -272,14 +389,28 @@ class Sistema:
             "supera_umbral": bool(ultima["clase"]),
             "modelo": {"id": self.modelo_id, "nombre": self.metadatos["nombre"],
                        "version": self.metadatos["version"]},
-            "alarma": self._alarma_activa(momento, p),
-            "circuito": circuito(fila),
+            "alarma": alarma,
+            "equipo": equipo(fila, fichas),
         })
 
     def alarmas(self, momento) -> list:
-        """`/alarmas`: todas las alarmas confirmadas hasta `momento`."""
+        """`/alarmas`: todas las alarmas confirmadas hasta `momento`, cada una con su
+        duración, su probabilidad máxima, su diagnóstico y la decisión del operario."""
         momento = self._momento(momento)
-        return _python(self._alarmas(momento, self._predicciones(momento)))
+        p = self._predicciones(momento)
+        decisiones = self._decisiones()
+        lista = []
+        for alarma in self._alarmas(momento, p):
+            inicio, fin = alarma["inicio"], alarma["ultimo_minuto_sobre_umbral"]
+            duracion = int((fin - inicio).total_seconds() // 60) + 1
+            alarma["patron"], alarma["fichas"] = self._diagnostico(
+                alarma, alarma["minutos"] if alarma["activa"] else duracion)
+            alarma["duracion_min"] = duracion
+            dentro = p[(p[TIMESTAMP_COL] >= inicio) & (p[TIMESTAMP_COL] <= fin)]
+            alarma["prob_max"] = dentro["probabilidad"].max()
+            alarma["decision"] = decisiones.get(inicio)
+            lista.append(alarma)
+        return _python(lista)
 
     def explicar(self, momento) -> dict:
         """`/explain`: los motivos de la alarma activa y los del último minuto con datos."""
@@ -332,3 +463,71 @@ class Sistema:
         senales = self.tabla.loc[(ts >= desde) & (ts <= hasta), [TIMESTAMP_COL] + COLUMNAS_SERIE]
         serie = senales.merge(self._predicciones(hasta, desde=desde), on=TIMESTAMP_COL, how="left")
         return _python(serie.to_dict("records"))
+
+    def confirmar(self, momento, averia: bool) -> dict:
+        """`/confirmar`: el operario confirma o descarta la alarma activa en `momento`.
+
+        Es lo único que escribe la API, y cierra el bucle de retroalimentación:
+        - **Avería confirmada:** una fila de `Historico_Incidencias` con
+          `origen = 'confirmacion_operario'` y `confirmada = 1`. La vista
+          `vw_TelemetriaEtiquetada` la cuenta ya en su etiqueta `failure`, así
+          que un reentrenamiento la vería.
+        - **Falsa alarma:** la misma fila con `confirmada = 0` y tipo
+          `falsa_alarma`. Queda constancia, pero no entra en ninguna etiqueta.
+
+        El tipo es el patrón del asistente, y la severidad, la gravedad de la
+        primera ficha compatible. Si el operario cambia de opinión, se
+        actualiza la misma fila: una decisión por alarma.
+
+        Raises:
+            ValueError: si no hay ninguna alarma activa en ese momento.
+        """
+        momento = self._momento(momento)
+        alarma = self._alarma_activa(momento, self._predicciones(momento))
+        if alarma is None:
+            raise ValueError(f"No hay ninguna alarma activa el {momento:%d/%m/%Y a las %H:%M}")
+        inicio, fin = alarma["inicio"], alarma["ultimo_minuto_sobre_umbral"]
+        patron_senales, fichas = self._diagnostico(alarma, alarma["minutos"])
+        compatibles = ", ".join(f"{f['ficha']} ({f['titulo']})" for f in fichas) or "ninguna ficha"
+        if averia:
+            tipo = patron_senales
+            severidad = SEVERIDAD_SQL.get(fichas[0]["gravedad"], "media") if fichas else "media"
+            descripcion = (f"Avería confirmada por el operario desde el dashboard. Patrón de señales "
+                           f"«{patron_senales}», compatible con {compatibles}.")
+        else:
+            tipo, severidad = "falsa_alarma", "baja"
+            descripcion = (f"Falsa alarma, según el operario desde el dashboard. Patrón de señales "
+                           f"«{patron_senales}».")
+        valores = {
+            "fecha_fin": fin.to_pydatetime(),
+            "tipo_fallo": tipo,
+            "severidad": severidad,
+            "descripcion": descripcion[:500],
+            "confirmada": int(averia),
+            "confirmada_por": "operario (dashboard)",
+        }
+        with closing(conectar()) as con:
+            prediccion = con.execute(
+                "SELECT prediccion_id FROM dbo.Predicciones_ML "
+                "WHERE equipo_id = ? AND modelo_id = ? AND timestamp_dato = ?",
+                self.equipo, self.modelo_id, inicio.to_pydatetime()).fetchval()
+            existente = con.execute(
+                "SELECT incidencia_id FROM dbo.Historico_Incidencias "
+                "WHERE equipo_id = ? AND origen = N'confirmacion_operario' AND fecha_inicio = ?",
+                self.equipo, inicio.to_pydatetime()).fetchval()
+            if existente is None:
+                columnas = ["equipo_id", "fecha_inicio", "origen", "prediccion_id", *valores]
+                con.execute(
+                    f"INSERT INTO dbo.Historico_Incidencias ({', '.join(columnas)}) "
+                    f"VALUES ({', '.join('?' * len(columnas))})",
+                    self.equipo, inicio.to_pydatetime(), "confirmacion_operario", prediccion,
+                    *valores.values())
+            else:
+                asignaciones = ", ".join(f"{c} = ?" for c in valores)
+                con.execute(
+                    f"UPDATE dbo.Historico_Incidencias SET {asignaciones}, prediccion_id = ?, "
+                    "fecha_registro = SYSUTCDATETIME() WHERE incidencia_id = ?",
+                    *valores.values(), prediccion, existente)
+            con.commit()
+        return _python({"inicio": inicio, "fin": fin, "averia": averia, "tipo_fallo": tipo,
+                        "severidad": severidad, "decision": self._decisiones().get(inicio)})

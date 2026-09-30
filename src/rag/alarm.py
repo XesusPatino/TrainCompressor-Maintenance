@@ -126,10 +126,12 @@ def describir(estado: dict, solo_anomalo: bool = False) -> str:
 
 
 def patron(estado: dict) -> str:
-    """Solo para evaluar: el patrón de señales, y con él la ficha que debería salir.
+    """El patrón de señales, y con él las fichas compatibles (`FICHAS_POR_PATRON`).
 
-    El asistente no usa esta función: busca con el texto de `describir()`.
-    El orden importa. Primero la firma A; después la contradicción entre
+    Nació para evaluar los buscadores (`notebooks/07_rag.ipynb`). Desde el
+    bloque 5 (decisión del autor del 24/09/2026) es también lo que elige las
+    fichas ante una alarma (`answer.responder_alarma()`), y el dashboard lo
+    usa para colorear la pieza afectada (`src/sistema.py`). El orden importa. Primero la firma A; después la contradicción entre
     válvula y motor, antes que la firma B, porque con el motor parado la
     presión también cae y `LPS` se activa; y al final, lo que no es avería.
     """

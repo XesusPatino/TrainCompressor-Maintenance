@@ -97,9 +97,23 @@ def prescribe_pregunta(peticion: Request, cuerpo: Pregunta):
     return _responder(_sistema(peticion).respuesta_pregunta, cuerpo.pregunta)
 
 
+class Decision(BaseModel):
+    momento: datetime = Field(examples=["2020-06-05T10:30"])
+    averia: bool = Field(description="true: el operario confirma la avería; false: es una falsa alarma")
+
+
+@app.post("/confirmar", summary="El operario confirma o descarta la alarma activa")
+def confirmar(peticion: Request, cuerpo: Decision):
+    """La decisión queda en `Historico_Incidencias` (origen «confirmacion_operario»). Una avería
+    confirmada entra en la etiqueta de la vista `vw_TelemetriaEtiquetada`, y así podría usarse para
+    reentrenar: es el bucle de retroalimentación. Es lo único que escribe la API."""
+    return _responder(_sistema(peticion).confirmar, cuerpo.momento, cuerpo.averia)
+
+
 @app.get("/alarmas", summary="Alarmas hasta un momento")
 def alarmas(peticion: Request, momento: datetime = MOMENTO):
-    """Las alarmas confirmadas hasta ese momento, con la política de 60 y 15 minutos."""
+    """Las alarmas confirmadas hasta ese momento, con la política de 60 y 15 minutos: duración,
+    probabilidad máxima, diagnóstico del asistente y decisión del operario."""
     return _responder(_sistema(peticion).alarmas, momento)
 
 

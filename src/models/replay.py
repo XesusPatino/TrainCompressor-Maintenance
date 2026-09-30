@@ -132,10 +132,18 @@ def guardar(con: pyodbc.Connection, modelo_id: int, umbral: float, predicciones:
     Borra antes las de ese modelo en el periodo, así que se puede repetir.
     Las explicaciones se borran en cascada con sus predicciones. Todo va en
     una transacción: o se guarda entero o no se guarda nada.
+
+    Las decisiones del operario (`Historico_Incidencias`, desde el
+    dashboard) apuntan a la predicción del primer minuto de su alarma. Se
+    desenganchan antes de borrar y se vuelven a enganchar al final, por la
+    fecha de inicio: la decisión no se pierde al repetir la reproducción.
     """
     equipo = id_equipo(con)
     periodo = [pd.Timestamp(inicio).to_pydatetime(), pd.Timestamp(fin).to_pydatetime()]
     filtro = "equipo_id = ? AND modelo_id = ? AND timestamp_dato >= ? AND timestamp_dato < ?"
+    con.execute(f"UPDATE dbo.Historico_Incidencias SET prediccion_id = NULL WHERE prediccion_id IN "
+                f"(SELECT prediccion_id FROM dbo.Predicciones_ML WHERE {filtro})",
+                equipo, modelo_id, *periodo)
     con.execute(f"DELETE FROM dbo.Predicciones_ML WHERE {filtro}", equipo, modelo_id, *periodo)
 
     cursor = con.cursor()
@@ -163,6 +171,10 @@ def guardar(con: pyodbc.Connection, modelo_id: int, umbral: float, predicciones:
                  for e in explicaciones.to_dict("records")]
         cursor.executemany("INSERT INTO dbo.Explicaciones_SHAP (prediccion_id, grupo, senal, "
                            "valor_shap, valor_senal, orden) VALUES (?, ?, ?, ?, ?, ?)", filas)
+    con.execute("UPDATE h SET prediccion_id = p.prediccion_id FROM dbo.Historico_Incidencias h "
+                "JOIN dbo.Predicciones_ML p ON p.equipo_id = h.equipo_id AND p.timestamp_dato = h.fecha_inicio "
+                "WHERE h.origen = N'confirmacion_operario' AND h.prediccion_id IS NULL AND p.modelo_id = ?",
+                modelo_id)
     con.commit()
 
 
