@@ -35,6 +35,7 @@ Todo ello expuesto por una API REST y consumido desde un dashboard, con las pred
 | Asistente RAG prescriptivo | **completado**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)), buscadores y su evaluación ([`notebooks/07_rag.ipynb`](notebooks/07_rag.ipynb)) y respuesta con plantilla ([`notebooks/08_asistente.ipynb`](notebooks/08_asistente.ipynb)). Queda la revisión técnica de las fichas por el autor. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
 | API REST (FastAPI) | **completado**: junio-julio reproducidos desde la base ([`src/models/replay.py`](src/models/replay.py)), con el mismo resultado que el notebook 04; API con `/predict`, `/explain` y `/prescribe` sobre un reloj simulado, verificada contra el notebook 08, y `/confirmar` para que el operario confirme o descarte cada alarma ([`api/main.py`](api/main.py), lógica en [`src/sistema.py`](src/sistema.py)) |
 | Dashboard (Streamlit) | **en curso**: versión 2 ([`dashboard/app.py`](dashboard/app.py)), un panel de telemetría en oscuro: esquema de la unidad de producción de aire con cada pieza en rojo o naranja según la alarma y la gravedad de su ficha, alarmas con la decisión del operario, gráficas, reloj simulado y asistente. Solo habla con la API |
+| Memoria | **por empezar**: plan con el índice según la guía del máster y la revisión del proyecto fase a fase en [`docs/plan-memoria.md`](docs/plan-memoria.md) |
 
 ## El dataset
 
@@ -139,7 +140,7 @@ TFM_IA/
 ├── api/                 FastAPI: /predict, /explain, /prescribe (la lógica, en src/sistema.py)
 ├── dashboard/           Streamlit: app.py, que solo habla con la API
 ├── artifacts/           modelos y figuras generados (no versionado)
-└── docs/                documentación del dataset, anteproyecto, hoja de ruta, plantillas y fichas de papers
+└── docs/                documentación del dataset, anteproyecto, hoja de ruta, plan de la memoria, plantillas y fichas de papers
 ```
 
 ## Puesta en marcha
