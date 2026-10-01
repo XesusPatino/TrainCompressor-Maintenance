@@ -33,8 +33,9 @@ el sistema sabía en ese minuto. Nunca mira datos posteriores.
   bucle de retroalimentación de la arquitectura.
 
 Al crearse, `Sistema` carga el modelo activo, la tabla de variables del
-periodo reproducido (calculada desde la base) y las fichas. Tarda unos 30
-segundos, una sola vez.
+periodo reproducido (calculada desde la base), las predicciones y las
+fichas. Tarda unos 15 segundos, una sola vez; con lo que tardan en
+importarse las librerías, la API arranca en unos 25 (medido el 01/10/2026).
 """
 
 from __future__ import annotations
@@ -88,7 +89,7 @@ CARGA_CONTINUA_PCT = 50
 # se enseña en cada una. Las seis primeras son los subsistemas de la ficha
 # del dataset (`SUBSYSTEM_ORDER`); en el compresor, el % en carga de la
 # última hora, que resume el ciclo mejor que `TP2`. La última es la tubería
-# que lleva el aire del panel a frenos, suspensión y puertas: no tiene
+# que lleva el aire de los depósitos a frenos, suspensión y puertas: no tiene
 # sensor, y solo cambia de color cuando una alarma apunta a ella (F2).
 TUBERIA = "Tubería de consumidores"
 SENAL_DE_LA_PIEZA = {
@@ -96,8 +97,8 @@ SENAL_DE_LA_PIEZA = {
     "Compresor": "pct_carga_60min",
     "Separador ciclónico": "H1",
     "Torres secadoras": "DV_pressure",
-    "Depósitos": "Reservoirs",
     "Panel neumático": "TP3",
+    "Depósitos": "Reservoirs",
     TUBERIA: None,
 }
 PIEZAS = SUBSYSTEM_ORDER + [TUBERIA]
@@ -160,7 +161,9 @@ def equipo(fila: pd.Series, fichas_alarma: list = ()) -> list:
     delatar una avería:
     - el compresor que casi no para (lo común a todas las averías);
     - `DV_pressure` alta con el compresor en carga (en las torres);
-    - `TP3` por debajo de 7 bar o `LPS` activo (en el panel).
+    - `TP3` por debajo de 7 bar o `LPS` activo (en el panel);
+    - `Reservoirs` por debajo de 7 bar (en los depósitos). Sigue a `TP3`
+      casi exactamente, así que el panel y los depósitos se avisan juntos.
 
     Describe, no diagnostica: el 8 de junio `LPS` sigue activo mientras se
     recargan los depósitos, y la avería es de firma A.
@@ -179,19 +182,21 @@ def equipo(fila: pd.Series, fichas_alarma: list = ()) -> list:
     """
     en_carga = fila["DV_eletric"] > 0.5
     corriente = fila["Motor_current"]
+    motor = ("parado" if corriente < CORRIENTE_PARADO
+             else "vacío" if corriente < CORRIENTE_CARGA else "carga")
     tp3_baja, lps = fila["TP3"] < PRESION_LPS, fila["LPS"] >= 0.5
     lecturas = {
-        "Motor": (("parado", "parado") if corriente < CORRIENTE_PARADO
-                  else ("vacío", "normal") if corriente < CORRIENTE_CARGA else ("carga", "normal")),
+        "Motor": (motor, "parado" if motor == "parado" else "normal"),
         "Compresor": (("casi no para", "aviso") if fila["pct_carga_60min"] >= CARGA_CONTINUA_PCT
                       else ("alterna carga y vacío", "normal")),
         "Separador ciclónico": ("", "normal"),
         "Torres secadoras": (("alta en carga", "aviso")
                              if en_carga and fila["DV_pressure"] > SIGNATURE_DV_PRESSURE
-                             else ("normal", "normal") if en_carga else ("compresor en vacío", "normal")),
-        "Depósitos": ("", "normal"),
+                             else ("normal", "normal") if en_carga
+                             else ("compresor parado" if motor == "parado" else "compresor en vacío", "normal")),
         "Panel neumático": (f"{'baja' if tp3_baja else 'normal'}, LPS {'activo' if lps else 'inactivo'}",
                             "aviso" if tp3_baja or lps else "normal"),
+        "Depósitos": (("baja", "aviso") if fila["Reservoirs"] < PRESION_LPS else ("normal", "normal")),
         TUBERIA: ("sin sensor", "normal"),
     }
     piezas = {}

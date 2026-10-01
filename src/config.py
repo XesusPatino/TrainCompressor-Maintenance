@@ -40,7 +40,7 @@ TARGET_COL = "failure"
 # El campo `subsistema` sitúa cada sensor en el circuito de aire, de la
 # aspiración a los depósitos:
 #   Motor -> Compresor -> Separador ciclónico -> Torres secadoras
-#         -> Depósitos -> Panel neumático
+#         -> Panel neumático -> Depósitos
 SIGNAL_INFO = {
     "TP2": {
         "tipo": "analógica",
@@ -169,14 +169,19 @@ ANALOG_COLS = [c for c, i in SIGNAL_INFO.items() if i["tipo"] == "analógica"]
 DIGITAL_COLS = [c for c, i in SIGNAL_INFO.items() if i["tipo"] == "digital"]
 SENSOR_COLS = ANALOG_COLS + DIGITAL_COLS
 
-# Orden físico del circuito de aire, para agrupar señales en las figuras.
+# Orden físico del circuito de aire, para agrupar señales en las figuras y
+# dibujar el esquema del dashboard. Sigue el esquema de la unidad de Davari
+# et al. (DSAA 2021, fig. 4): el aire seco sale de las torres al panel
+# neumático, y del panel a los depósitos, que ya están fuera de la unidad
+# (`Caudal_impulses` cuenta el aire que va «de la unidad a los depósitos»).
+# Hasta el 01/10/2026 los depósitos iban antes del panel.
 SUBSYSTEM_ORDER = [
     "Motor",
     "Compresor",
     "Separador ciclónico",
     "Torres secadoras",
-    "Depósitos",
     "Panel neumático",
+    "Depósitos",
 ]
 
 # ---------------------------------------------------------------------------

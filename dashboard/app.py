@@ -60,19 +60,20 @@ REJILLA = "#1f2937"
 # minuto y por qué merece la pena verlo.
 MOMENTOS = {
     "10 jun · normal": ("2020-06-10T12:00", "Operación normal: el compresor alterna carga y vacío."),
-    "5 jun · firma A": ("2020-06-05T10:12", "Avería UCI #3 recién confirmada: aire escapando por las "
-                                           "purgas de las torres secadoras (firma A)."),
+    "5 jun · firma A": ("2020-06-05T10:12", "Avería UCI #3 recién confirmada, de firma A: DV_pressure alta "
+                                           "en carga, compatible con aire escapando por las purgas de las "
+                                           "torres secadoras."),
     "8 jun · sin reparar": ("2020-06-08T12:20", "La única «falsa» alarma: es la avería del 5 de junio, "
                                                 "que aún no se había reparado."),
     "23 jun · zona gris": ("2020-06-23T12:00", "Carga casi continua sin etiqueta ni explicación: el modelo "
                                                "se queda por debajo del umbral."),
-    "8 jul · firma B": ("2020-07-08T18:50", "Firma B, confirmada a los 33 minutos: la pérdida está en "
-                                            "la tubería de los consumidores."),
+    "8 jul · firma B": ("2020-07-08T18:50", "Firma B, confirmada a los 33 minutos: compatible con una "
+                                            "pérdida en la tubería de los consumidores."),
     "15 jul · sin firma": ("2020-07-15T14:52", "Avería UCI #4 al confirmarse: todavía no se ve la firma."),
     "15 jul · firma B": ("2020-07-15T17:21", "Avería UCI #4 con el presostato de baja activo: la firma B, "
                                              "ya visible."),
     "17 jul · no la ve": ("2020-07-17T05:19", "Arranque averiado que el modelo no ve (0,55), pero el "
-                                              "esquema sí: compresor y panel en naranja."),
+                                              "esquema sí: compresor, panel y depósitos en naranja."),
 }
 
 # Doce minutos antes de la alarma de firma A del 5 de junio: al reproducir,
@@ -563,7 +564,7 @@ try:
     resumen = api("/")
 except requests.ConnectionError:
     st.error(f"No hay conexión con la API en {API_URL}. Arráncala antes, en PowerShell y desde la raíz del "
-             "proyecto (tarda unos 15 segundos), y recarga esta página:")
+             "proyecto (tarda unos 25 segundos), y recarga esta página:")
     st.code(".venv/Scripts/python -m uvicorn api.main:app", language="bash")
     st.stop()
 

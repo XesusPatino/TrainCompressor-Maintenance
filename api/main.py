@@ -10,7 +10,7 @@ consola Bash de Claude Code no llega a SQL Server):
 
     .venv/Scripts/python -m uvicorn api.main:app
 
-Tarda unos 30 segundos en arrancar. Documentación interactiva, donde se puede
+Tarda unos 25 segundos en arrancar. Documentación interactiva, donde se puede
 probar cada endpoint: http://localhost:8000/docs. Solo escucha en el propio
 portátil y no tiene usuarios: es una prueba de concepto local.
 """

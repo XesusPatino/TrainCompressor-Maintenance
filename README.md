@@ -65,7 +65,7 @@ Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **
 
 **Y el informe del experto lo confirma.** Davari et al. (*DSAA 2021*) publican los 21 fallos que registró el experto de la operadora entre abril y julio. De los cinco días sospechosos, los tres que caen en ese periodo (12 abr, 13 may y 20 may) están en su lista. Evaluada contra esa etiqueta, una simple regla de umbral sobre el % de tiempo en carga detecta 15 de 16 episodios, y su precisión pasa de 0,17 a 0,62: más de la mitad de sus «falsas alarmas» eran averías reales ([`experiments/03_ventanas_experto.py`](experiments/03_ventanas_experto.py)).
 
-**Hay dos firmas de avería, no una** ([`notebooks/03_eda_incidencias.ipynb`](notebooks/03_eda_incidencias.ipynb)). En los 13 episodios de abril a junio el aire escapa por la descarga de las torres secadoras (`DV_pressure` alta); en los 3 de julio, la pérdida está aguas abajo (`TP3` cae y salta el presostato de baja). Todos los episodios de entrenamiento son del primer tipo, y la evaluación incluye los del segundo.
+**Hay dos firmas de avería, no una** ([`notebooks/03_eda_incidencias.ipynb`](notebooks/03_eda_incidencias.ipynb)). En los 13 episodios de abril a junio, `DV_pressure` sube con el compresor en carga, compatible con aire escapando por la descarga de las torres secadoras; en los 3 de julio, `TP3` cae y salta el presostato de baja, compatible con una pérdida aguas abajo. La lectura física es una hipótesis: ninguna fuente da el componente de cada avería. Todos los episodios de entrenamiento son del primer tipo, y la evaluación incluye los del segundo.
 
 ## Resultado del modelo supervisado
 
@@ -176,7 +176,7 @@ Requiere Python 3.11. **Usar siempre este `.venv`**: las versiones de `requireme
 ```
 
 - Los tres primeros montan la base, cargan las fichas y reproducen junio-julio de 2020. Tardan unos dos minutos en total, y basta con hacerlo una vez.
-- El cuarto arranca la API, en unos 15 segundos. Su documentación, donde se puede probar cada endpoint, está en http://localhost:8000/docs. Carga las predicciones al arrancar: si se repite la reproducción, hay que reiniciarla.
+- El cuarto arranca la API, en unos 25 segundos. Su documentación, donde se puede probar cada endpoint, está en http://localhost:8000/docs. Carga las predicciones al arrancar: si se repite la reproducción, hay que reiniciarla.
 - Todas las consultas a la API llevan un `momento` de 2020, el reloj simulado: por ejemplo, `http://localhost:8000/prescribe?momento=2020-07-15T17:21`.
 - El último, en otro terminal y con la API ya arrancada, abre el dashboard en http://localhost:8501. **Qué es cada parte y cómo se usa, en la [guía del dashboard](docs/guia-dashboard.md).**
 

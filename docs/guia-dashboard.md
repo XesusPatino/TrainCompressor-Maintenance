@@ -83,7 +83,7 @@ Las tres órdenes tardan unos dos minutos en total. Solo hay que repetirlas si s
 
 Abre **dos ventanas de PowerShell** en la raíz del proyecto (`TFM_IA`). No sirve la consola Bash de Claude Code, que no llega a SQL Server.
 
-1. **En la primera ventana, la API.** Tarda unos 15 segundos en arrancar: carga el modelo, la tabla de variables de junio-julio, las predicciones y las fichas. Está lista cuando escribe `Application startup complete`.
+1. **En la primera ventana, la API.** Tarda unos 25 segundos en arrancar: carga el modelo, la tabla de variables de junio-julio, las predicciones y las fichas. Está lista cuando escribe `Application startup complete`.
 
    ```bash
    .venv/Scripts/python -m uvicorn api.main:app
@@ -205,7 +205,7 @@ De arriba abajo, con los números de la vista general:
 
 En una alarma ya cerrada, el patrón es el de la alarma entera.
 
-**En la captura, la alarma 3 (5 de junio) está confirmada como avería** por el operario, y la 8 está en curso.
+**En la captura, ninguna alarma tiene todavía decisión del operario** («pendiente»), y la 8 está en curso.
 
 ### Qué es exactamente una alarma
 
@@ -239,13 +239,13 @@ La alarma del 8 de julio tardó **33 minutos** en confirmarse, porque su minuto 
 | Momento | Minuto | Qué se ve |
 |---|---|---|
 | **10 jun · normal** | 10/06 12:00 | Operación normal: el compresor alterna carga y vacío, y en ese minuto el motor está parado (gris) |
-| **5 jun · firma A** | 05/06 10:12 | La avería UCI #3, recién confirmada. Aire escapando por las purgas de las torres: torres en rojo, ficha F1 |
+| **5 jun · firma A** | 05/06 10:12 | La avería UCI #3, recién confirmada. `DV_pressure` alta en carga, compatible con aire escapando por las purgas de las torres: torres en rojo, ficha F1 |
 | **8 jun · sin reparar** | 08/06 12:20 | La única «falsa alarma» del modelo, que en realidad es la avería del 5 de junio sin reparar: el parte la da por cerrada el 7, y la reparación fue el 8 a las 16:00 |
 | **23 jun · zona gris** | 23/06 12:00 | Carga casi continua sin etiqueta ni explicación (22-25 de junio). El modelo se queda en 0,55, por debajo del umbral: compresor en naranja y sin alarma |
-| **8 jul · firma B** | 08/07 18:50 | Una alarma de firma B, confirmada a los 33 minutos. La pérdida está aguas abajo: tubería de consumidores en rojo, ficha F2 |
+| **8 jul · firma B** | 08/07 18:50 | Una alarma de firma B, confirmada a los 33 minutos. Compatible con una pérdida aguas abajo: tubería de consumidores en rojo, ficha F2 |
 | **15 jul · sin firma** | 15/07 14:52 | La avería UCI #4 al confirmarse. Todavía no se ve la firma: solo el compresor, en naranja (F7, gravedad sin determinar) |
 | **15 jul · firma B** | 15/07 17:21 | La misma avería con el presostato de baja ya activo. Firma B: tubería en rojo y torres en naranja, «también compatible» |
-| **17 jul · no la ve** | 17/07 05:19 | El arranque averiado que el modelo no detecta: su probabilidad se queda en 0,55. El esquema sí lo enseña, con el compresor y el panel en naranja |
+| **17 jul · no la ve** | 17/07 05:19 | El arranque averiado que el modelo no detecta: su probabilidad se queda en 0,55. El esquema sí lo enseña, con el compresor, el panel y los depósitos en naranja |
 
 **Consejo:** para ver cómo cambia una alarma, salta al momento, retrocede con «−1 h» y pulsa «Reproducir».
 
@@ -262,12 +262,17 @@ Es la **unidad de producción de aire** (APU) del tren, dibujada en el orden en 
 | Pieza | Qué es | Qué valor enseña | Otras lecturas |
 |---|---|---|---|
 | **Motor** | El motor eléctrico que mueve el compresor | `Motor_current`, la corriente de una fase, en amperios | «parado» (menos de 1,9 A), «vacío» (1,9 a 4,7 A) o «carga» (4,7 A o más) |
-| **Compresor** | Compresor de tornillo (los dos rotores), con su cárter de aceite debajo | **% del tiempo en carga en la última hora** (`pct_carga_60min`) | La temperatura del aceite (`Oil_temperature`), en el cárter. «Alterna carga y vacío» o «casi no para» |
-| **Separador ciclónico** | Filtro que separa el aceite del aire comprimido | `H1`, en bar | Según la ficha del dataset, la presión al descargar el separador. Con el compresor en carga está cerca de 0, y en vacío, cerca de la presión de la unidad |
-| **Torres secadoras** | Dos torres de desecante que secan el aire por turnos. Debajo, sus purgas | `DV_pressure`, en bar | «normal», «alta en carga» o «compresor en vacío». En carga normal está cerca de 0 |
-| **Depósitos** | Los depósitos de aire | `Reservoirs`, en bar | Sigue casi exactamente a `TP3` (correlación 1,00) |
-| **Panel neumático** | El panel que reparte el aire, con su manómetro y la luz del presostato de baja | `TP3`, en bar | «normal» o «baja» (menos de 7 bar), y «LPS activo» o «LPS inactivo» |
-| **Tubería de consumidores** | La tubería que lleva el aire a frenos, suspensión y puertas | **No tiene sensor** | Solo cambia de color cuando una alarma apunta a ella (ficha F2) |
+| **Compresor** | El compresor, con su cárter de aceite debajo | **% del tiempo en carga en la última hora** (`pct_carga_60min`) | La temperatura del aceite (`Oil_temperature`), en el cárter. «Alterna carga y vacío» o «casi no para» |
+| **Separador ciclónico** | Filtro que quita al aire comprimido las gotas y partículas antes del secado, y las purga | `H1`, en bar | Según la ficha del dataset, la presión al descargar el separador. Con el compresor en carga está cerca de 0, y en vacío, cerca de la presión de la unidad |
+| **Torres secadoras** | Dos torres de desecante que secan el aire por turnos. Debajo, sus purgas | `DV_pressure`, en bar | «normal», «alta en carga», «compresor en vacío» o «compresor parado». En carga normal está cerca de 0 |
+| **Panel neumático** | El panel de control del aire, con su manómetro y la luz del presostato de baja | `TP3`, en bar | «normal» o «baja» (menos de 7 bar), y «LPS activo» o «LPS inactivo» |
+| **Depósitos** | Los depósitos de aire del tren, ya fuera de la unidad | `Reservoirs`, en bar | «normal» o «baja» (menos de 7 bar). Sigue casi exactamente a `TP3` (correlación 1,00) |
+| **Tubería de consumidores** | La tubería que lleva el aire de los depósitos a frenos, suspensión y puertas | **No tiene sensor** | Solo cambia de color cuando una alarma apunta a ella (ficha F2) |
+
+**De dónde sale el dibujo.** Las piezas, su orden y el sitio de cada sensor siguen el esquema de la unidad que publicaron Davari et al. (DSAA 2021, figura 4), al que remite la ficha del dataset. Los consumidores salen de dos fuentes: Veloso et al. (*Scientific Data*, 2022), para los frenos y la suspensión, y el mismo paper de DSAA, para las puertas. **Las formas son de elaboración propia:** símbolos sencillos, no la forma real de las piezas. El compresor se dibuja con dos rotores, como uno de tornillo, pero ninguna fuente dice de qué tipo es. El pie del esquema lo recuerda.
+
+- **Simplificaciones respecto a la figura 4:** allí el motor va dentro del bloque del compresor, y el separador, dentro del panel. Aquí no se dibujan la unidad de control electrónica ni las válvulas de presión.
+- **Hasta el 01/10/2026 los depósitos iban antes del panel.** Se corrigió al compararlo con la figura 4: el aire seco va de las torres al panel, y del panel a los depósitos (`Caudal_impulses` cuenta el aire que va «de la unidad a los depósitos»).
 
 **Detalles del dibujo:**
 - **El aire se mueve** por las tuberías (un trazo azul discontinuo animado) cuando el motor está en carga. Con el compresor en vacío o parado, las tuberías quedan quietas.
@@ -288,13 +293,14 @@ La regla está en la API (`src/sistema.py`, función `equipo()`). El dashboard s
    - **lo que se ve en el minuto puede delatar una avería:**
      - el compresor lleva el 50 % o más de la última hora en carga;
      - `DV_pressure` pasa de 0,5 bar con el compresor en carga;
-     - `TP3` baja de 7 bar o `LPS` está activo;
+     - `TP3` baja de 7 bar o `LPS` está activo (el panel);
+     - `Reservoirs` baja de 7 bar (los depósitos). Como sigue a `TP3`, el panel y los depósitos se ponen en naranja a la vez, salvo cuando solo `LPS` sigue activo;
    - **hay una alarma, y el asistente señala esa pieza con una ficha de gravedad «Baja» o «Sin determinar»;**
    - **la ficha es compatible con la alarma, pero no la principal.**
 4. **Rojo (alarma):** hay una alarma confirmada, y la pieza es la de la **ficha principal** del diagnóstico, **con gravedad «Alta»** en su ficha.
 
 **El naranja de un solo minuto describe, no diagnostica.** El 8 de junio a las 12:20, por ejemplo:
-- `LPS` sigue activo mientras se recargan los depósitos (`TP3` sube de 6,1 a 7,4 bar), así que el panel está en naranja;
+- `LPS` sigue activo mientras se recargan los depósitos (`TP3` sube de 6,1 a 7,4 bar), así que el panel está en naranja. Los depósitos, ya a 7,09 bar, están en verde;
 - la avería es de firma A: la de las torres, que son las que se ponen en rojo.
 
 **El diagnóstico (el rojo) lo da siempre el asistente, mirando todos los minutos de la alarma.**
@@ -345,7 +351,7 @@ Se comprueban en ese orden: primero la firma A, y así sucesivamente.
 
 **Avisos sin alarma** (17 de julio, 05:19). El arranque averiado que el modelo no detecta:
 - el compresor está en naranja: 100 % en carga;
-- el panel también: `TP3` a 5,4 bar y `LPS` activo;
+- el panel y los depósitos también: `TP3` y `Reservoirs` a 5,4 bar, y `LPS` activo;
 - pero la probabilidad se queda en 0,55 y no hay alarma.
 
 ![Avisos sin alarma](img/dashboard/esquema_6_aviso_sin_alarma.png)
@@ -594,7 +600,7 @@ La API tiene su propia documentación, donde se puede probar cada petición: htt
 - **Reloj simulado.** Todas las peticiones llevan el minuto de 2020. La API usa solo los datos hasta ese minuto.
 - **Reproducción.** La parte que depende del reloj es un fragmento de Streamlit que se redibuja solo, una vez por segundo. Reproducir o pausar redibuja la página entera, porque ese intervalo se fija al crear el fragmento.
 - **Caché.** El dashboard guarda las respuestas de la API durante una hora (hasta 5.000): volver a un minuto ya visto es inmediato. Se vacía sola al guardar una decisión.
-- **La API carga al arrancar** el modelo, la tabla de variables, las predicciones y las fichas: por eso tarda 15 segundos. **Si se repite la reproducción, hay que reiniciar la API.**
+- **La API carga al arrancar** el modelo, la tabla de variables, las predicciones y las fichas: por eso tarda unos 25 segundos. **Si se repite la reproducción, hay que reiniciar la API.**
 - **La lógica de los colores** está en la API (`src/sistema.py`: `equipo()`, `FICHA_EN_PIEZA`, `gravedad()`), no en el dashboard.
 - **El esquema** se dibuja en SVG (`dashboard/esquema.py`, sin Streamlit) y se inserta como imagen, porque `st.html` filtra el SVG por seguridad.
 - **Configuración:**
@@ -639,7 +645,7 @@ La API tiene su propia documentación, donde se puede probar cada petición: htt
 
 ## 18. Glosario
 
-- **APU:** unidad de producción de aire del tren: compresor, secado, depósitos y panel. Da aire a frenos, suspensión y puertas.
+- **APU:** unidad de producción de aire del tren: motor, compresor, separador, torres de secado y panel. Llena los depósitos, de donde toman el aire los frenos, la suspensión y las puertas.
 - **Carga / vacío:** el compresor está «en carga» cuando comprime aire (válvula `DV_eletric` activa) y «en vacío» o parado cuando no.
   - **Normal:** pasa en torno al 14 % del tiempo en carga.
   - **En una avería:** casi no para, del 62 al 100 % en carga.

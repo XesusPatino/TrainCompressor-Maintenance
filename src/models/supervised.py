@@ -137,8 +137,10 @@ def uci_episodes(start=None, end=None) -> list:
 def episode_signature(tabla: pd.DataFrame, episodes: list) -> list:
     """Firma A o B de cada episodio, con la regla de `03_eda_incidencias`.
 
-    A: `DV_pressure` alta con el compresor en carga (aire escapando por la
-    descarga de las torres). B: `DV_pressure` normal (pérdida aguas abajo).
+    A: `DV_pressure` alta con el compresor en carga (compatible con aire
+    escapando por la descarga de las torres). B: `DV_pressure` normal
+    (compatible con una pérdida aguas abajo). La lectura física es una
+    hipótesis: ninguna fuente da el componente de cada avería.
 
     Un episodio sin minutos en carga dentro de la tabla se marca como
     "sin datos" y no como B. Antes caía en B por defecto (`NaN > 0,5` es

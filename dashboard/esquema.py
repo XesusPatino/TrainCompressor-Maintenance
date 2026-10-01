@@ -4,11 +4,18 @@ Separado de `app.py` para poder dibujarlo y revisarlo sin Streamlit: solo
 necesita las piezas que devuelve la API (`/predict` → `equipo`), en el
 orden en que circula el aire:
 
-    motor → compresor → separador ciclónico → torres secadoras → depósitos
-          → panel neumático → tubería de consumidores (frenos, suspensión, puertas)
+    motor → compresor → separador ciclónico → torres secadoras → panel neumático
+          → depósitos → tubería de consumidores (frenos, suspensión, puertas)
 
 Cada pieza toma el color de su nivel, que decide `src/sistema.py`: el
 dibujo no interpreta nada.
+
+**De dónde sale.** Las piezas, su orden y qué sensor va en cada una siguen
+el esquema de la unidad de Davari et al. (DSAA 2021, fig. 4) y la ficha del
+dataset; los consumidores, Veloso et al. (Scientific Data, 2022) y el mismo
+paper de DSAA. **Las formas son de elaboración propia:** símbolos sencillos,
+no la forma real de las piezas. El compresor se dibuja con dos rotores, como
+uno de tornillo, pero ninguna fuente dice de qué tipo es.
 """
 
 import base64
@@ -19,6 +26,10 @@ COLOR = {"normal": "#22c55e", "parado": "#64748b", "aviso": "#f59e0b", "alarma":
 COLOR_GRAVEDAD = {"Alta": COLOR["alarma"], "Media": COLOR["aviso"], "Baja": COLOR["aviso"],
                   "Sin determinar": COLOR["aviso"]}
 TENUE = "#94a3b8"
+
+# Pie del dibujo: de dónde sale.
+FUENTE = ("Esquema simplificado, de elaboración propia a partir de Davari et al. (2021, fig. 4) "
+          "y Veloso et al. (2022).")
 
 
 def num(valor, decimales: int = 2) -> str:
@@ -43,8 +54,12 @@ def rotulo_ficha(ficha: dict) -> str:
 
 def esquema(piezas: list) -> str:
     """El equipo en SVG, en el orden en que circula el aire, con cada pieza del
-    color de su nivel. `piezas` son las 7 de `sistema.equipo()`, en orden."""
-    motor, compresor, separador, torres, depositos, panel, tuberia = piezas
+    color de su nivel. `piezas` son las 7 de `sistema.equipo()`, que se
+    buscan por su nombre."""
+    por_nombre = {p["pieza"]: p for p in piezas}
+    motor, compresor, separador, torres, panel, depositos, tuberia = (
+        por_nombre[n] for n in ("Motor", "Compresor", "Separador ciclónico", "Torres secadoras",
+                                "Panel neumático", "Depósitos", "Tubería de consumidores"))
 
     def colores(p):
         c = COLOR[p["nivel"]]
@@ -75,7 +90,7 @@ def esquema(piezas: list) -> str:
 
     partes = []
     # Tuberías entre piezas: el aire se mueve (trazo animado) si el compresor está en carga.
-    for x1, x2 in ((305, 350), (390, 462), (562, 628), (732, 782)):
+    for x1, x2 in ((305, 350), (390, 462), (562, 628), (724, 776)):
         partes.append(tubo(x1, x2))
 
     # Motor eléctrico
@@ -120,34 +135,35 @@ def esquema(piezas: list) -> str:
     partes.append(rotulos(torres, 512, ["TORRES", "SECADORAS"], f"{num(torres['valor'])} bar",
                           f"DV_pressure · {torres['lectura']}"))
 
-    # Depósitos
-    c, r, brillo, latido = colores(depositos)
-    partes.append(f"<g{brillo}><g{latido}>"
-                  f"<rect x='628' y='166' width='104' height='38' rx='19' fill='{r}' stroke='{c}' stroke-width='2.5'/>"
-                  f"<rect x='628' y='216' width='104' height='38' rx='19' fill='{r}' stroke='{c}' stroke-width='2.5'/>"
-                  "</g></g>")
-    partes.append(rotulos(depositos, 680, ["DEPÓSITOS"], f"{num(depositos['valor'])} bar", "Reservoirs"))
-
     # Panel neumático: manómetro de TP3 y luz del presostato de baja
     c, r, brillo, latido = colores(panel)
     angulo = math.radians(-120 + 240 * min(max((panel["valor"] or 0) / 11, 0), 1))
-    aguja_x, aguja_y = 812 + 17 * math.sin(angulo), 198 - 17 * math.cos(angulo)
+    aguja_x, aguja_y = 658 + 17 * math.sin(angulo), 198 - 17 * math.cos(angulo)
     lps = panel.get("lps")
-    partes.append(f"<g{brillo}><g{latido}><rect x='782' y='150' width='96' height='120' rx='10' fill='{r}' "
+    partes.append(f"<g{brillo}><g{latido}><rect x='628' y='150' width='96' height='120' rx='10' fill='{r}' "
                   f"stroke='{c}' stroke-width='2.5'/>"
-                  f"<circle cx='812' cy='198' r='22' fill='#0b0e14' stroke='{c}' stroke-width='2'/>"
-                  f"<line x1='812' y1='198' x2='{aguja_x:.1f}' y2='{aguja_y:.1f}' stroke='#f8fafc' "
+                  f"<circle cx='658' cy='198' r='22' fill='#0b0e14' stroke='{c}' stroke-width='2'/>"
+                  f"<line x1='658' y1='198' x2='{aguja_x:.1f}' y2='{aguja_y:.1f}' stroke='#f8fafc' "
                   "stroke-width='2.5' stroke-linecap='round'/>"
-                  f"<circle cx='856' cy='198' r='9' fill='{COLOR['alarma'] if lps else '#1f2937'}' "
+                  f"<circle cx='702' cy='198' r='9' fill='{COLOR['alarma'] if lps else '#1f2937'}' "
                   f"stroke='{c}' stroke-width='1.5'/></g></g>")
-    partes.append(_texto(812, 240, "TP3", 9, TENUE))
-    partes.append(_texto(856, 224, "LPS", 9, TENUE))
-    partes.append(rotulos(panel, 830, ["PANEL", "NEUMÁTICO"], f"{num(panel['valor'])} bar", panel["lectura"]))
+    partes.append(_texto(658, 240, "TP3", 9, TENUE))
+    partes.append(_texto(702, 224, "LPS", 9, TENUE))
+    partes.append(rotulos(panel, 676, ["PANEL", "NEUMÁTICO"], f"{num(panel['valor'])} bar", panel["lectura"]))
+
+    # Depósitos, ya fuera de la unidad
+    c, r, brillo, latido = colores(depositos)
+    partes.append(f"<g{brillo}><g{latido}>"
+                  f"<rect x='776' y='166' width='104' height='38' rx='19' fill='{r}' stroke='{c}' stroke-width='2.5'/>"
+                  f"<rect x='776' y='216' width='104' height='38' rx='19' fill='{r}' stroke='{c}' stroke-width='2.5'/>"
+                  "</g></g>")
+    partes.append(rotulos(depositos, 828, ["DEPÓSITOS"], f"{num(depositos['valor'])} bar",
+                          f"Reservoirs · {depositos['lectura']}"))
 
     # Tubería de consumidores: frenos, suspensión y puertas
     c, r, brillo, latido = colores(tuberia)
     partes.append(f"<g{brillo}><g{latido}>"
-                  f"<path d='M878 210 H915 M915 110 V330 M915 110 H935 M915 220 H935 M915 330 H935' "
+                  f"<path d='M880 210 H915 M915 110 V330 M915 110 H935 M915 220 H935 M915 330 H935' "
                   f"fill='none' stroke='{c}' stroke-width='5' stroke-linecap='round'/>"
                   f"<circle cx='955' cy='110' r='18' fill='{r}' stroke='{c}' stroke-width='2.5'/>"
                   f"<circle cx='955' cy='110' r='6' fill='{c}'/>"
@@ -163,6 +179,8 @@ def esquema(piezas: list) -> str:
         f = tuberia["ficha"]
         partes.append(_texto(955, 395, rotulo_ficha(f), 11,
                              COLOR[tuberia["nivel"]], 700))
+
+    partes.append(_texto(30, 398, FUENTE, 10, TENUE, ancla="start"))
 
     animaciones = ("<style>.flujo {stroke-dasharray: 9 7; animation: flujo .9s linear infinite;} "
                    "@keyframes flujo {to {stroke-dashoffset: -16;}} "
