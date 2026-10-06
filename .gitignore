@@ -32,6 +32,11 @@ artifacts/
 *.pkl
 *.joblib
 
+# --- Audios de la hoja de ruta -------------------------------------------
+# Se generan con la voz de Windows desde docs/audio/guion-hoja-ruta.md, que
+# sí se versiona. Los WAV pesan unos 2 MB por minuto.
+docs/audio/*.wav
+
 # --- Notebooks -----------------------------------------------------------
 .ipynb_checkpoints/
 
