@@ -15,7 +15,8 @@ Dos reglas gobiernan todo el módulo:
 2. **Nada cruza un hueco.** El registro tiene 331 interrupciones, la mayor de
    48 horas. Cada ventana se calcula dentro de su tramo continuo, porque
    promediar a través de un corte de dos días mezcla instantes sin relación
-   física alguna.
+   física alguna. Los tramos congelados del registro, en los que llega
+   siempre la misma lectura, cuentan como huecos: no son datos.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from src.config import (
     TARGET_COL,
     TIMESTAMP_COL,
 )
-from src.data.loader import mask_digital_dropouts
+from src.data.loader import mask_digital_dropouts, mask_frozen_stretches
 
 # Ventanas móviles, en minutos. Cubren tres escalas: la reacción inmediata
 # (15 min), el ciclo de trabajo típico (1 h) y el comportamiento sostenido
@@ -71,13 +72,18 @@ def aggregate_to_minute(data: pd.DataFrame,
     Rellenar un hueco de horas con valores interpolados fabricaría datos que
     nunca existieron, y el modelo aprendería de ellos.
 
-    Antes de promediar se anulan las caídas del bloque digital
-    (`mask_digital_dropouts`). Sin esa corrección, 80 minutos con caídas
-    salían «en vacío» en mitad de periodos de carga continua. A `pct_carga`,
-    que promedia, apenas le afecta; a `racha_carga`, que se reinicia con un
-    solo minuto en vacío, mucho: partía rachas largas en varias, y la regla
-    `racha_carga >= 60` daba 32 alarmas en abril-julio donde hay 13 (el
-    bloque del 22-25 de junio salía troceado en 16).
+    Antes de promediar se quitan los tramos congelados del registro
+    (`mask_frozen_stretches`): unas 170 horas en las que llega una y otra vez
+    la misma lectura. Sus minutos se quedan sin lecturas válidas y se
+    descartan, así que cada tramo queda como un hueco y `add_segments()` abre
+    un tramo continuo nuevo al salir de él.
+
+    Después se anulan las caídas del bloque digital (`mask_digital_dropouts`).
+    En MetroPT-3 están todas dentro de los tramos congelados, así que ya no
+    anula nada; se conserva como salvaguarda. Cuando se añadió, antes de
+    descubrir los tramos congelados, 80 minutos con caídas salían «en vacío»
+    en mitad de periodos de carga continua y partían rachas largas: la regla
+    `racha_carga >= 60` daba 32 alarmas en abril-julio donde había 13.
 
     Args:
         data: telemetría cruda, con `timestamp` y las 15 señales.
@@ -87,9 +93,9 @@ def aggregate_to_minute(data: pd.DataFrame,
         DataFrame en rejilla de minuto con las señales agregadas,
         `n_muestras` y, si venía etiquetado, `failure`.
     """
-    # Las caídas momentáneas del bloque digital se anulan antes de promediar:
-    # contarlas como ceros haría creer que el compresor está en vacío.
-    frame = mask_digital_dropouts(data).set_index(TIMESTAMP_COL)
+    # Lo que no son datos se anula antes de promediar: los tramos congelados
+    # enteros y, por si acaso, las lecturas con las ocho digitales a cero.
+    frame = mask_digital_dropouts(mask_frozen_stretches(data)).set_index(TIMESTAMP_COL)
 
     agregado = frame[SENSOR_COLS].resample("1min").mean()
     agregado["n_muestras"] = frame[SENSOR_COLS[0]].resample("1min").count()

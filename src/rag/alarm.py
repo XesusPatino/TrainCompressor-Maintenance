@@ -6,7 +6,7 @@ con una pregunta del operario. Se miran los primeros 15 minutos de la alarma,
 los mismos que usa `explain_alarm()`: es lo que sabe el sistema al avisar.
 
 La descripción se hace con reglas sencillas sobre las señales crudas, no con
-SHAP, porque el Random Forest no usa `LPS` y casi no usa `TP3`
+SHAP, porque el modelo no usa `LPS` y lee `TP3` como en la firma A
 (`notebooks/05_shap.ipynb`): sus motivos no bastan para ver la firma B.
 
 Las frases no llevan negaciones («LPS inactivo», no «LPS no activo»): la

@@ -31,10 +31,18 @@ el sistema sabía en ese minuto. Nunca mira datos posteriores.
 - **La decisión del operario** (`confirmar()`) es lo único que escribe: la
   alarma confirmada o descartada queda en `Historico_Incidencias`. Es el
   bucle de retroalimentación de la arquitectura.
+- **El registro congelado** (`estado()`, desde el 13/10/2026, a petición del
+  autor): si en ese minuto el registro lleva al menos 30 lecturas repitiendo
+  la misma, se avisa de que los datos no son fiables. Los tramos se
+  localizan al arrancar, en la telemetría de la base, con la misma función
+  que el EDA y el cálculo de variables (`frozen_stretches()`), y el aviso
+  solo sale desde que el tramo se puede detectar: el sistema no mira el
+  futuro. Esos minutos no tienen predicción, porque el cálculo de variables
+  los quita (ficha F6).
 
 Al crearse, `Sistema` carga el modelo activo, la tabla de variables del
-periodo reproducido (calculada desde la base), las predicciones y las
-fichas. Tarda unos 15 segundos, una sola vez; con lo que tardan en
+periodo reproducido (calculada desde la base), los tramos congelados, las
+predicciones y las fichas. Tarda unos 15 segundos, una sola vez; con lo que tardan en
 importarse las librerías, la API arranca en unos 25 (medido el 01/10/2026).
 """
 
@@ -55,7 +63,8 @@ from src.config import (
     SUBSYSTEM_ORDER,
     TIMESTAMP_COL,
 )
-from src.data.ingest_sql import conectar, id_equipo
+from src.data.ingest_sql import conectar, id_equipo, leer_telemetria
+from src.data.loader import frozen_stretches
 from src.models.evaluation import mask_to_episodes
 from src.models.replay import PERIODO, modelo_activo, tabla_del_periodo
 from src.models.supervised import SIGNATURE_DV_PRESSURE
@@ -71,7 +80,7 @@ from src.rag.answer import como_texto, responder_alarma, responder_pregunta
 from src.rag.knowledge import fragmentos, fuentes_del_catalogo
 from src.rag.retrieval import BuscadorTFIDF
 from src.rag.to_sql import leer_fichas_sql
-from src.xai.explain import explain_alarm, rf_shap
+from src.xai.explain import explain_alarm, supervised_shap
 
 # Columnas que se sirven para las gráficas: las 15 señales y el % en carga
 # de la última hora, la variable que mejor resume el ciclo.
@@ -103,8 +112,8 @@ SENAL_DE_LA_PIEZA = {
 }
 PIEZAS = SUBSYSTEM_ORDER + [TUBERIA]
 
-# En qué pieza se ve cada ficha del asistente, según su título. F6 (caída del
-# bloque digital) es un fallo de la adquisición, no del equipo, y F8 es el
+# En qué pieza se ve cada ficha del asistente, según su título. F6 (registro
+# congelado) es un fallo del registro de datos, no del equipo, y F8 es el
 # glosario.
 FICHA_EN_PIEZA = {
     "F1": "Torres secadoras",   # fuga de aire por las purgas del secador
@@ -236,8 +245,11 @@ class Sistema:
         with closing(conectar()) as con:
             self.equipo = id_equipo(con)
             self.modelo_id, guardado = modelo_activo(con)
-            self.tabla = tabla_del_periodo(con)
+            datos = leer_telemetria(con, hasta=PERIODO[1])
+            self.tabla = tabla_del_periodo(con, datos=datos)
             fichas = leer_fichas_sql(con)
+        # Los tramos congelados, con el mismo criterio que el cálculo de variables.
+        self.congelados = frozen_stretches(datos)
         self.modelo = guardado["modelo"]
         self.variables = guardado["variables"]
         self.umbral = float(guardado["umbral"])
@@ -288,6 +300,14 @@ class Sistema:
             dentro &= ts >= pd.Timestamp(desde)
         return self._todas[dentro].reset_index(drop=True)
 
+    def _congelado(self, momento: pd.Timestamp) -> dict | None:
+        """El tramo congelado en curso en `momento`, si ya se puede detectar."""
+        t = self.congelados
+        dentro = t[(t["detectable"] <= momento) & (t["fin"] >= momento)]
+        if dentro.empty:
+            return None
+        return {"desde": dentro["inicio"].iloc[0], "detectado": dentro["detectable"].iloc[0]}
+
     # -----------------------------------------------------------------------
     # Alarmas
     # -----------------------------------------------------------------------
@@ -316,7 +336,7 @@ class Sistema:
             ventana = ((ts >= inicio) & (ts < inicio + pd.Timedelta(minutes=ALARM_MIN_DURATION_MINUTES))).to_numpy()
             X = self.tabla.loc[ventana, self.variables]
             # Un solo hilo: son 15 filas, y la API ya corre en un hilo propio.
-            shap_df, _ = rf_shap(self.modelo, X, n_jobs=1)
+            shap_df, _ = supervised_shap(self.modelo, X, n_jobs=1)
             self._motivos[inicio] = explain_alarm(shap_df, X, ts[ventana],
                                                   (inicio, alarma["ultimo_minuto_sobre_umbral"]))
         return self._motivos[inicio]
@@ -372,7 +392,8 @@ class Sistema:
 
     def estado(self, momento) -> dict:
         """`/predict`: la predicción del último minuto con datos, la alarma activa, si la hay,
-        con su diagnóstico, y el estado de cada pieza del equipo en ese minuto."""
+        con su diagnóstico, el estado de cada pieza del equipo en ese minuto y, si el registro
+        está congelado, desde cuándo."""
         momento = self._momento(momento)
         p = self._predicciones(momento)
         if p.empty:
@@ -396,6 +417,7 @@ class Sistema:
                        "version": self.metadatos["version"]},
             "alarma": alarma,
             "equipo": equipo(fila, fichas),
+            "registro_congelado": self._congelado(momento),
         })
 
     def alarmas(self, momento) -> list:
@@ -424,11 +446,12 @@ class Sistema:
         alarma = self._alarma_activa(momento, p)
         minuto = p[TIMESTAMP_COL].iloc[-1] if not p.empty else None
         del_minuto = [] if minuto is None else self._consulta(
-            "SELECT s.orden, s.grupo, s.senal, CAST(s.valor_senal AS FLOAT), CAST(s.valor_shap AS FLOAT) "
+            "SELECT s.orden, s.grupo, s.senal, CAST(s.valor_senal AS FLOAT), CAST(s.valor_shap AS FLOAT), "
+            "CAST(s.peso AS FLOAT) "
             "FROM dbo.Explicaciones_SHAP s JOIN dbo.Predicciones_ML p ON p.prediccion_id = s.prediccion_id "
             "WHERE p.equipo_id = ? AND p.modelo_id = ? AND p.timestamp_dato = ? ORDER BY s.orden",
             self.equipo, self.modelo_id, minuto.to_pydatetime())
-        claves = ("orden", "grupo", "senal", "valor_senal", "valor_shap")
+        claves = ("orden", "grupo", "senal", "valor_senal", "valor_shap", "peso")
         return _python({
             "momento": momento,
             "alarma": alarma,

@@ -23,9 +23,9 @@ revisada: no
 
 ## Gravedad
 
-- Baja: no coincide con ninguna avería del informe del experto, y el Random Forest no dispara en estos casos (su probabilidad máxima está entre 0,06 y 0,29). [NB03] [NB05] [DSAA21]
+- Baja: no coincide con ninguna avería del informe del experto, y el modelo supervisado no dispara en estos casos (su probabilidad máxima está entre 0,01 y 0,14). [NB03] [NB05] [DSAA21]
 - La causa física de la contradicción entre las dos señales no está determinada. [NB03]
 
 ## Casos documentados
 
-- Regla `pct_carga_60min >= 50`, junio-julio: en 3 de sus 4 falsas alarmas genuinas, `DV_eletric` lee «en carga» con el motor parado. [NB03]
+- Regla `pct_carga_60min >= 50`, junio-julio: en sus 3 falsas alarmas genuinas, `DV_eletric` lee «en carga» con el motor parado. [NB03]

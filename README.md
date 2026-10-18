@@ -71,7 +71,7 @@ Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **
 
 **Hay dos firmas de avería, no una** ([`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb), parte 3). En los 13 episodios de abril a junio, `DV_pressure` sube con el compresor en carga, compatible con aire escapando por la descarga de las torres secadoras; en los 3 de julio, `TP3` cae y salta el presostato de baja, compatible con una pérdida aguas abajo. La lectura física es una hipótesis: ninguna fuente da el componente de cada avería. Todos los episodios de entrenamiento son del primer tipo, y la evaluación incluye los del segundo.
 
-**El registro se congela a ratos.** En nueve tramos, unas 170 horas, el sistema de adquisición repite la misma lectura cada 12 segundos. No son datos del compresor, y el análisis exploratorio los quita. Los dos periodos de carga «sin explicación» que quedaban abiertos (el 20-21 de abril y el 22-25 de junio) eran dos de ellos. El cálculo de variables todavía no los quita: es una decisión pendiente.
+**El registro se congela a ratos.** En nueve tramos, unas 170 horas, el sistema de adquisición repite la misma lectura cada 12 segundos. No son datos del compresor, y el análisis exploratorio los quita. Los dos periodos de carga «sin explicación» que quedaban abiertos (el 20-21 de abril y el 22-25 de junio) eran dos de ellos. Desde el 13/10/2026 el cálculo de variables también los quita, con las mismas funciones que el análisis exploratorio (`find_frozen_readings()` y `mask_frozen_stretches()`, en [`src/data/loader.py`](src/data/loader.py)): cada tramo cuenta como un hueco del registro. Falta repetir con la tabla nueva las fases 2 a 5; hasta entonces, las cifras de los modelos son las de antes.
 
 ## Resultado del modelo supervisado
 

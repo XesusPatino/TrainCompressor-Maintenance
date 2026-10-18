@@ -8,11 +8,20 @@ valor base reproduce exactamente la salida del modelo.
 
 Decisiones de método:
 
-- **TreeSHAP exacto** (`shap.TreeExplainer`, modo *path-dependent*). Los dos
+- **TreeSHAP exacto** (`shap.TreeExplainer`, modo *path-dependent*; en XGBoost, el
+  de la propia librería, ver `supervised_shap`). Los dos
   modelos son conjuntos de árboles, y para ellos SHAP se calcula de forma
   exacta y rápida, sin muestreo ni conjunto de referencia que elegir.
-- **Random Forest: se explica la probabilidad de avería**, no el logit. Las
-  contribuciones se leen en la misma escala que el umbral de alarma (0,70).
+- **Modelo supervisado (XGBoost): se explica el logit** de la probabilidad
+  de avería, que es la salida de sus árboles: valor base + suma de las
+  contribuciones = logit, y la probabilidad es su sigmoide. Es TreeSHAP
+  exacto, sin muestra de referencia que elegir. Explicar la probabilidad
+  exigiría SHAP con una muestra de referencia, más lento y con una decisión
+  más que justificar (decidido por el autor el 13/10/2026). Los motivos de
+  cada alarma se eligen por su parte del empuje (`top_contributions`), que
+  no depende de la escala. Con el Random Forest, el modelo de referencia
+  hasta esa fecha, la misma función daba la probabilidad, porque sus
+  árboles promedian probabilidades.
 - **Isolation Forest: se explica la profundidad de aislamiento** (lo que
   SHAP admite para este algoritmo), con el signo cambiado: una contribución
   positiva acorta el aislamiento, es decir, empuja hacia «anómalo». La
@@ -116,13 +125,28 @@ def _tree_shap(model, X: pd.DataFrame, n_jobs: int, chunk: int):
     return np.concatenate(partes, axis=0), base
 
 
-def rf_shap(model, X: pd.DataFrame, n_jobs: int = -1, chunk: int = 2000):
-    """Contribuciones SHAP a la probabilidad de avería de un clasificador.
+def supervised_shap(model, X: pd.DataFrame, n_jobs: int = -1, chunk: int = 2000):
+    """Contribuciones SHAP a la salida de un clasificador de árboles.
+
+    Con XGBoost, la salida es el logit de la probabilidad de avería; con un
+    Random Forest de scikit-learn, la probabilidad misma.
+
+    En XGBoost se usa el TreeSHAP que trae la propia librería
+    (`pred_contribs=True`): es el mismo algoritmo y da las mismas
+    contribuciones que `shap.TreeExplainer`, pero el valor base correcto.
+    Con xgboost 2.1 y shap 0.46, `TreeExplainer` lee como base 0 el término
+    de partida que XGBoost estima de los datos (0,22 en el modelo de
+    referencia), y la suma no cuadra con la salida (comprobado el 13/10/2026).
 
     Returns:
         (DataFrame con una columna por variable y el índice de `X`,
-        valor base). Para cada fila, base + suma de la fila = probabilidad.
+        valor base). Para cada fila, base + suma de la fila = salida.
     """
+    if hasattr(model, "get_booster"):          # XGBoost
+        import xgboost as xgb               # import diferido: dependencia pesada
+        contrib = model.get_booster().predict(xgb.DMatrix(X), pred_contribs=True)
+        return (pd.DataFrame(contrib[:, :-1], index=X.index, columns=X.columns),
+                float(contrib[0, -1]))
     valores, base = _tree_shap(model, X, n_jobs, chunk)
     if valores.ndim == 3:            # (filas, variables, clases)
         valores = valores[:, :, 1]
@@ -135,7 +159,7 @@ def if_shap(model, X: pd.DataFrame, n_jobs: int = -1, chunk: int = 2000):
 
     SHAP explica la profundidad media de aislamiento. Se le cambia el signo
     para que una contribución positiva signifique «más anómalo», como en el
-    Random Forest significa «más probable que sea avería».
+    modelo supervisado significa «más probable que sea avería».
 
     Returns:
         (DataFrame de contribuciones, profundidad base). Para cada fila,
@@ -162,7 +186,8 @@ def top_contributions(shap_row: pd.Series, x_row: pd.Series, k: int = 3,
     Solo cuentan las contribuciones positivas: la explicación que recibe el
     operario es «por qué salta», no «qué la frena». Y solo las que aportan
     al menos `min_share` del empuje positivo total: un tercer motivo que
-    suma una milésima de probabilidad no explica nada y confunde.
+    apenas suma no explica nada y confunde. Como el criterio es una
+    proporción, vale igual en logit que en probabilidad.
 
     - `level="grupo"` (por defecto): las `k` señales físicas que más suman,
       cada una con su variable principal y el valor de esa variable. Es la
@@ -173,8 +198,12 @@ def top_contributions(shap_row: pd.Series, x_row: pd.Series, k: int = 3,
     - `level="variable"`: las `k` variables sueltas, para el análisis.
 
     Las columnas son las de la tabla `Explicaciones_SHAP` del esquema SQL
-    (`grupo`, `senal`, `valor_shap`, `valor_senal`, `orden`). En el nivel de
-    grupo, `valor_shap` es la suma del grupo y `senal` su variable principal.
+    (`grupo`, `senal`, `valor_shap`, `peso`, `valor_senal`, `orden`). En el
+    nivel de grupo, `valor_shap` es la suma del grupo y `senal` su variable
+    principal. `peso` es la parte del empuje total hacia la alarma que aporta
+    cada motivo, de 0 a 1: es lo que se enseña al operario, porque no depende
+    de la escala en que se explique el modelo (decisión del autor del
+    13/10/2026, al pasar a XGBoost, que se explica en logit).
     """
     grupos_de = feature_groups(shap_row.index)
     if level == "variable":
@@ -199,6 +228,7 @@ def top_contributions(shap_row: pd.Series, x_row: pd.Series, k: int = 3,
         "orden": np.arange(1, len(grupos) + 1),
         "grupo": grupos,
         "valor_shap": valores,
+        "peso": valores / positivas.sum(),
         "senal": principales,
         "valor_senal": x_row[principales].to_numpy(),
     })
@@ -216,7 +246,7 @@ def explain_alarm(shap_df: pd.DataFrame, X: pd.DataFrame, timestamps,
     explicación dependa del ruido de un minuto concreto.
 
     Args:
-        shap_df: contribuciones por minuto (`rf_shap`), alineadas con `X`.
+        shap_df: contribuciones por minuto (`supervised_shap`), alineadas con `X`.
         X: variables de entrada.
         timestamps: marcas temporales alineadas con `X`.
         alarm: tupla (inicio, fin).

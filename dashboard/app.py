@@ -65,15 +65,17 @@ MOMENTOS = {
                                            "torres secadoras."),
     "8 jun · sin reparar": ("2020-06-08T12:20", "La única «falsa» alarma: es la avería del 5 de junio, "
                                                 "que aún no se había reparado."),
-    "23 jun · zona gris": ("2020-06-23T12:00", "Carga casi continua sin etiqueta ni explicación: el modelo "
-                                               "se queda por debajo del umbral."),
-    "8 jul · firma B": ("2020-07-08T18:50", "Firma B, confirmada a los 33 minutos: compatible con una "
+    "23 jun · registro congelado": ("2020-06-23T12:00", "El registro repite la misma lectura desde el 22 de "
+                                                        "junio por la tarde: no son datos del compresor, y el "
+                                                        "sistema avisa de que no son fiables (ficha F6)."),
+    "8 jul · firma B": ("2020-07-08T18:55", "Firma B, confirmada a los 45 minutos: compatible con una "
                                             "pérdida en la tubería de los consumidores."),
-    "15 jul · sin firma": ("2020-07-15T14:52", "Avería UCI #4 al confirmarse: todavía no se ve la firma."),
+    "15 jul · sin firma": ("2020-07-15T14:55", "Avería UCI #4 al confirmarse: todavía no se ve la firma."),
     "15 jul · firma B": ("2020-07-15T17:21", "Avería UCI #4 con el presostato de baja activo: la firma B, "
                                              "ya visible."),
-    "17 jul · no la ve": ("2020-07-17T05:19", "Arranque averiado que el modelo no ve (0,55), pero el "
-                                              "esquema sí: compresor, panel y depósitos en naranja."),
+    "17 jul · arranque averiado": ("2020-07-17T05:19", "El tren arranca ya averiado tras tres horas parado. "
+                                                       "El modelo lo detecta (0,88 a las 05:20) aunque "
+                                                       "DV_pressure resta: firma B."),
 }
 
 # Doce minutos antes de la alarma de firma A del 5 de junio: al reproducir,
@@ -203,7 +205,13 @@ def _alternar() -> None:
 # ---------------------------------------------------------------------------
 def franja_de_estado(estado: dict) -> str:
     alarma, p, umbral = estado["alarma"], estado["probabilidad"], estado["umbral"]
-    if alarma:
+    congelado = estado.get("registro_congelado")
+    if congelado:
+        desde = pd.Timestamp(congelado["desde"])
+        color, texto = COLOR["parado"], (f"DATOS NO FIABLES · el registro repite la misma lectura desde el "
+                                         f"{desde:%d/%m a las %H:%M}: sin probabilidad hasta que vuelvan "
+                                         "datos reales")
+    elif alarma:
         inicio = pd.Timestamp(alarma["inicio"])
         color, texto = COLOR["alarma"], (f"ALARMA · {alarma['patron']} · desde el {inicio:%d/%m a las %H:%M} · "
                                          f"{duracion(alarma['minutos'])}")
@@ -342,16 +350,16 @@ def grafica_carga_y_lps(serie, alarmas, momento) -> go.Figure:
 
 
 def barras_de_motivos(motivos: list) -> go.Figure:
-    """Cuánto suma cada señal física a la probabilidad (SHAP)."""
+    """Qué parte del empuje hacia la alarma aporta cada señal física (SHAP)."""
     motivos = motivos[::-1]  # el primero, arriba
     fig = go.Figure(go.Bar(
-        x=[m["valor_shap"] for m in motivos],
+        x=[100 * m["peso"] for m in motivos],
         y=[f"{m['grupo']}<br><sub>{m['senal']} = {num(m['valor_senal'])}</sub>" for m in motivos],
         orientation="h", marker_color=COLOR["aviso"],
-        text=[f"+{num(m['valor_shap'])}" for m in motivos], textposition="auto"))
+        text=[f"{100 * m['peso']:.0f} %" for m in motivos], textposition="auto"))
     fig = _estilo(fig, 70 + 52 * len(motivos))
     fig.update_layout(margin=dict(l=6, r=6, t=6, b=6), hovermode=False)
-    fig.update_xaxes(tickformat=None, title_text="contribución a la probabilidad")
+    fig.update_xaxes(tickformat=None, range=[0, 100], title_text="% del empuje hacia la alarma")
     return fig
 
 
@@ -410,8 +418,8 @@ def panel_por_que(estado: dict, iso: str) -> None:
         mostrar(barras_de_motivos(explicacion["motivos_minuto"]))
     else:
         st.caption("Este minuto no supera el umbral: no tiene motivos guardados.")
-    st.caption("Cada barra es lo que suma esa señal física a la probabilidad. El modelo parte de 0,50, y la "
-               "alarma exige llegar a 0,70.")
+    st.caption("Cada barra es la parte de lo que empuja hacia la alarma que aporta esa señal física (SHAP). "
+               "Solo salen las que aportan al menos el 10 %; las que frenan la alarma no salen aquí.")
 
 
 def respuesta_a_pregunta(respuesta: dict) -> None:
@@ -516,7 +524,12 @@ def panel(resumen: dict) -> None:
                        "**Naranja:** aviso; una señal fuera de lo normal, o una avería de gravedad baja o sin "
                        "determinar. **Gris:** motor parado. El trazo azul que se mueve es el aire, con el "
                        "compresor en carga.")
-            if momento - pd.Timestamp(estado["minuto"]) > pd.Timedelta(minutes=2):
+            if estado.get("registro_congelado"):
+                desde = pd.Timestamp(estado["registro_congelado"]["desde"])
+                st.warning(f"Registro congelado desde el {desde:%d/%m a las %H:%M}: llega una y otra vez la "
+                           "misma lectura, que no dice nada del compresor (ficha F6). El sistema no la usa, y "
+                           f"se enseña el último minuto con datos reales ({pd.Timestamp(estado['minuto']):%d/%m %H:%M}).")
+            elif momento - pd.Timestamp(estado["minuto"]) > pd.Timedelta(minutes=2):
                 st.info(f"Sin datos desde las {pd.Timestamp(estado['minuto']):%H:%M}: hay un hueco en el "
                         "registro, y se enseña el último minuto con datos.")
         with st.container(border=True):

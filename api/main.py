@@ -39,7 +39,7 @@ async def arranque(app: FastAPI):
 
 app = FastAPI(
     title="Mantenimiento predictivo y prescriptivo · MetroPT-3",
-    description="Detección de averías del compresor (Random Forest), sus motivos (SHAP) y "
+    description="Detección de averías del compresor (XGBoost), sus motivos (SHAP) y "
                 "qué hacer (asistente con fichas y fuentes), sobre la reproducción de junio-julio de 2020.",
     version="1.0",
     lifespan=arranque,
@@ -72,7 +72,8 @@ def resumen(peticion: Request):
 @app.get("/predict", summary="Probabilidad de avería y alarma activa")
 def predict(peticion: Request, momento: datetime = MOMENTO):
     """La predicción guardada del último minuto con datos y, si la hay, la alarma activa:
-    desde cuándo y cuántos minutos lleva."""
+    desde cuándo y cuántos minutos lleva. Si el registro está congelado, desde cuándo
+    (`registro_congelado`): sus lecturas no son datos del compresor."""
     return _responder(_sistema(peticion).estado, momento)
 
 

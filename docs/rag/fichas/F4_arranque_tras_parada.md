@@ -23,9 +23,9 @@ revisada: no
 
 ## Gravedad
 
-- Baja si la carga continua dura lo habitual: 24 de las 29 falsas alarmas del detector no supervisado fueron arranques normales, sin ninguna avería registrada. [NB04] [DSAA21]
-- El Random Forest no dio ninguna falsa alarma en arranques: su probabilidad mediana en el arranque es 0,005. [NB05]
+- Baja si la carga continua dura lo habitual: 27 de las 31 falsas alarmas del detector no supervisado fueron arranques normales, sin ninguna avería registrada. [NB04] [DSAA21]
+- El modelo supervisado no dio ninguna falsa alarma en arranques: en los arranques normales, su probabilidad tiene mediana 0 y no pasa de 0,16. [NB05]
 
 ## Casos documentados
 
-- Detector no supervisado deslizante, junio-julio: 24 de sus 29 falsas alarmas son arranques tras una parada, y dispara en el 32 % de los arranques normales (26 de 82). [NB04]
+- Detector no supervisado deslizante, junio-julio: 27 de sus 31 falsas alarmas son arranques tras una parada, y dispara en el 35 % de los arranques normales (29 de 83). [NB04]

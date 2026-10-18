@@ -19,7 +19,7 @@ revisada: no
 - En la firma A el compresor no para de trabajar, pero el panel mantiene la presión y el presostato de baja (`LPS`) no se activa. [NB01]
 - Una `DV_pressure` alta en carga es compatible con aire que escapa por la descarga de las torres, pero es una hipótesis: ninguna fuente asigna un componente a las averías de MetroPT-3. [NB01] [MPT22]
 - En el caso de 2022 hubo además grandes caídas de presión y se activó `LPS`: esta avería también puede verse como una pérdida de presión. [MPT22]
-- En las alarmas de firma A, los motivos del modelo son el ciclo de trabajo y `DV_pressure`, a veces con la corriente del motor. [NB05]
+- En las alarmas de firma A, los motivos del modelo son el ciclo de trabajo y `DV_pressure`, a veces con la presión del panel o la temperatura del aceite. [NB05]
 
 ## Qué comprobar
 

@@ -24,6 +24,11 @@ DATA_CSV = DATA_DIR / "MetroPT3(AirCompressor).csv"
 
 ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 MODELS_DIR = ARTIFACTS_DIR / "models"
+# Modelo supervisado de referencia: el que elige notebooks/03_modelo_supervisado.ipynb
+# con su procedimiento de selección. Lo cargan los notebooks 04 a 07, la base
+# (como modelo activo) y la API. Hasta el 13/10/2026 era el Random Forest; al
+# quitar los tramos congelados, el mismo procedimiento eligió XGBoost.
+SUPERVISED_MODEL_FILE = "supervisado_xgboost_v1.0.joblib"
 FIGURES_DIR = ARTIFACTS_DIR / "figures"
 DOCS_DIR = PROJECT_ROOT / "docs"
 
@@ -264,6 +269,11 @@ EXPERT_COVERAGE = ("2020-04-01", "2020-08-01")
 #     continua son "normales" sería entrenar con una etiqueta dudosa.
 #   - En la evaluación, una alarma sobre ellos se cuenta aparte: ni acierto
 #     ni falsa alarma segura. Se reportan las dos lecturas.
+#
+# Desde el 13/10/2026 el cálculo de variables quita todos los tramos
+# congelados (`mask_frozen_stretches()`, en src/data/loader.py), y en la tabla
+# de variables estos periodos se quedan en 8 minutos. La lista se mantiene
+# hasta repetir la evaluación sin los tramos (fases 3 a 5).
 UNLABELED_ANOMALIES = [
     ("2020-04-20 05:51", "2020-04-21 01:16", "carga continua tras la intervención de UCI #1"),
     ("2020-06-22 15:40", "2020-06-25 05:34", "carga casi permanente sin firma A ni B"),
@@ -309,6 +319,13 @@ ALARM_MIN_DURATION_MINUTES = 15
 # distribuido está diezmado 10:1 respecto a la adquisición original.
 # Verificado sobre los timestamps: la mediana entre muestras es de 10 s.
 SAMPLING_SECONDS = 10
+
+# Tramos congelados (notebooks/01_eda.ipynb, sección 2.4): el sistema de
+# adquisición repite la misma lectura durante horas. Se buscan como rachas de
+# al menos este número de lecturas seguidas (5 minutos a 10 s) con las siete
+# analógicas idénticas a la anterior. Con datos reales no hay término medio:
+# fuera de los tramos, las siete nunca repiten más de una lectura seguida.
+FROZEN_MIN_READINGS = 30
 
 # ---------------------------------------------------------------------------
 # Partición temporal (propuesta; se valida en el módulo de modelado)

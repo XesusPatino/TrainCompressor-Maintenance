@@ -43,6 +43,7 @@ from src.config import (
     MODELS_DIR,
     PROJECT_ROOT,
     SQL_DIR,
+    SUPERVISED_MODEL_FILE,
     TIMESTAMP_COL,
 )
 from src.data.loader import load_data, mask_digital_dropouts
@@ -53,9 +54,10 @@ SCRIPTS = ("01_schema.sql", "02_datos_maestros.sql", "03_vistas.sql")
 # Filas por lote de inserción: cada lote se confirma por separado.
 FILAS_POR_LOTE = 50_000
 
-# El Random Forest es el detector del sistema; el Isolation Forest se guarda
-# para comparar, pero no da alarmas (notebooks/04_isolation_forest.ipynb).
-MODELO_ACTIVO = "supervisado_random_forest_v1.0.joblib"
+# El modelo supervisado de referencia es el detector del sistema; el
+# Isolation Forest se guarda para comparar, pero no da alarmas
+# (notebooks/04_isolation_forest.ipynb).
+MODELO_ACTIVO = SUPERVISED_MODEL_FILE
 
 
 def conectar(base: str = DB_NAME, autocommit: bool = False) -> pyodbc.Connection:
@@ -229,7 +231,7 @@ def registrar_modelo(con: pyodbc.Connection, ruta, activo: bool = False) -> None
 
 
 def registrar_modelos(con: pyodbc.Connection) -> list:
-    """Da de alta todos los modelos de `artifacts/models/`; solo el Random Forest queda activo."""
+    """Da de alta todos los modelos de `artifacts/models/`; solo el supervisado de referencia queda activo."""
     rutas = sorted(MODELS_DIR.glob("*.joblib"))
     for ruta in rutas:
         registrar_modelo(con, ruta, activo=(ruta.name == MODELO_ACTIVO))

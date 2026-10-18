@@ -7,8 +7,9 @@ defiende como sistema MES:
 
 1. Lee la telemetría de `Telemetria_MES`, no del CSV.
 2. Calcula las variables con `build_feature_table()`, igual que al entrenar.
-3. Pasa cada minuto por el modelo activo de la tabla `Modelos` (el Random
-   Forest) y guarda la predicción en `Predicciones_ML`.
+3. Pasa cada minuto por el modelo activo de la tabla `Modelos` (el
+   supervisado de referencia, `SUPERVISED_MODEL_FILE`; XGBoost desde el
+   13/10/2026) y guarda la predicción en `Predicciones_ML`.
 4. En los minutos que pasan el umbral, guarda en `Explicaciones_SHAP` los
    motivos por señal física, con el criterio de `notebooks/05_shap.ipynb`.
 5. Evalúa el resultado por episodio, que tiene que ser el del notebook 03.
@@ -51,7 +52,7 @@ from src.data.ingest_sql import conectar, id_equipo, leer_telemetria
 from src.data.loader import label_failures
 from src.models.registry import load_model
 from src.models.supervised import evaluate_test, summary_row
-from src.xai.explain import rf_shap, top_contributions
+from src.xai.explain import supervised_shap, top_contributions
 
 # Periodo reproducido: la evaluación del modelo, [1 de junio, 1 de agosto).
 PERIODO = (SUPERVISED_SPLIT_DATE, EXPERT_COVERAGE[1])
@@ -72,7 +73,7 @@ def modelo_activo(con: pyodbc.Connection) -> tuple[int, dict]:
 
 
 def tabla_del_periodo(con: pyodbc.Connection, inicio=PERIODO[0], fin=PERIODO[1],
-                      etiqueta=None) -> pd.DataFrame:
+                      etiqueta=None, datos: pd.DataFrame | None = None) -> pd.DataFrame:
     """Variables a un minuto del periodo, calculadas desde la base.
 
     Se lee toda la telemetría anterior a `fin`, no solo la del periodo: la
@@ -84,8 +85,12 @@ def tabla_del_periodo(con: pyodbc.Connection, inicio=PERIODO[0], fin=PERIODO[1],
             en `supervised.build_dataset()`. Solo sirve para evaluar
             (`evaluar`): la predicción no la usa, porque ninguna columna
             `failure` puede ser variable del modelo (`feature_columns`).
+        datos: la telemetría ya leída de la base, si se tiene (la API la
+            necesita también para localizar los tramos congelados); si no,
+            se lee aquí.
     """
-    datos = leer_telemetria(con, hasta=fin)
+    if datos is None:
+        datos = leer_telemetria(con, hasta=fin)
     if etiqueta is not None:
         datos = label_failures(datos, etiqueta)
     tabla = build_feature_table(datos)
@@ -116,7 +121,7 @@ def explicar(tabla: pd.DataFrame, guardado: dict, predicciones: pd.DataFrame) ->
     X = tabla.loc[predicciones["clase"].to_numpy(), guardado["variables"]]
     if X.empty:
         return pd.DataFrame()
-    shap_df, _ = rf_shap(guardado["modelo"], X)
+    shap_df, _ = supervised_shap(guardado["modelo"], X)
     motivos = []
     for i in X.index:
         m = top_contributions(shap_df.loc[i], X.loc[i])
@@ -165,12 +170,14 @@ def guardar(con: pyodbc.Connection, modelo_id: int, umbral: float, predicciones:
         cursor.fast_executemany = True
         cursor.setinputsizes([(pyodbc.SQL_BIGINT, 0, 0), (pyodbc.SQL_WVARCHAR, 50, 0),
                               (pyodbc.SQL_WVARCHAR, 50, 0), (pyodbc.SQL_DOUBLE, 0, 0),
-                              (pyodbc.SQL_DOUBLE, 0, 0), (pyodbc.SQL_TINYINT, 0, 0)])
+                              (pyodbc.SQL_DOUBLE, 0, 0), (pyodbc.SQL_DOUBLE, 0, 0),
+                              (pyodbc.SQL_TINYINT, 0, 0)])
         filas = [(ids[pd.Timestamp(e[TIMESTAMP_COL])], e["grupo"], e["senal"],
-                  round(float(e["valor_shap"]), 8), round(float(e["valor_senal"]), 4), int(e["orden"]))
+                  round(float(e["valor_shap"]), 8), round(float(e["peso"]), 4),
+                  round(float(e["valor_senal"]), 4), int(e["orden"]))
                  for e in explicaciones.to_dict("records")]
         cursor.executemany("INSERT INTO dbo.Explicaciones_SHAP (prediccion_id, grupo, senal, "
-                           "valor_shap, valor_senal, orden) VALUES (?, ?, ?, ?, ?, ?)", filas)
+                           "valor_shap, peso, valor_senal, orden) VALUES (?, ?, ?, ?, ?, ?, ?)", filas)
     con.execute("UPDATE h SET prediccion_id = p.prediccion_id FROM dbo.Historico_Incidencias h "
                 "JOIN dbo.Predicciones_ML p ON p.equipo_id = h.equipo_id AND p.timestamp_dato = h.fecha_inicio "
                 "WHERE h.origen = N'confirmacion_operario' AND h.prediccion_id IS NULL AND p.modelo_id = ?",
@@ -217,7 +224,7 @@ if __name__ == "__main__":
 
     print("5. Resultado por episodio (tiene que ser el del notebook 03)")
     r = evaluar(tabla, predicciones, guardado["umbral"])
-    for clave, valor in summary_row("Random Forest, desde la base", r).items():
+    for clave, valor in summary_row(f"{guardado['metadatos']['algoritmo']}, desde la base", r).items():
         print(f"   {clave}: {valor}")
     for inicio, fin in r["alarmas"]:
         tipo = next(k for k, v in r["clases"].items() if (inicio, fin) in v)

@@ -42,13 +42,16 @@ SET NOCOUNT ON;
 GO
 
 /* ---------------------------------------------------------------------------
-   Limpieza previa, en orden inverso de dependencias.
+   Limpieza previa, en orden inverso de dependencias. Historico_Incidencias
+   va antes que Predicciones_ML porque apunta a ella (FK_Incidencias_Prediccion,
+   más abajo): en el orden contrario, el script no se podía repetir sobre una
+   base ya montada (corregido el 13/10/2026).
    --------------------------------------------------------------------------- */
 IF OBJECT_ID('dbo.Explicaciones_SHAP', 'U')    IS NOT NULL DROP TABLE dbo.Explicaciones_SHAP;
+IF OBJECT_ID('dbo.Historico_Incidencias', 'U') IS NOT NULL DROP TABLE dbo.Historico_Incidencias;
 IF OBJECT_ID('dbo.Predicciones_ML', 'U')       IS NOT NULL DROP TABLE dbo.Predicciones_ML;
 IF OBJECT_ID('dbo.Fragmentos_RAG', 'U')        IS NOT NULL DROP TABLE dbo.Fragmentos_RAG;
 IF OBJECT_ID('dbo.Base_Conocimiento_RAG', 'U') IS NOT NULL DROP TABLE dbo.Base_Conocimiento_RAG;
-IF OBJECT_ID('dbo.Historico_Incidencias', 'U') IS NOT NULL DROP TABLE dbo.Historico_Incidencias;
 IF OBJECT_ID('dbo.Telemetria_MES', 'U')        IS NOT NULL DROP TABLE dbo.Telemetria_MES;
 IF OBJECT_ID('dbo.Modelos', 'U')               IS NOT NULL DROP TABLE dbo.Modelos;
 IF OBJECT_ID('dbo.Equipos', 'U')               IS NOT NULL DROP TABLE dbo.Equipos;
@@ -323,7 +326,8 @@ CREATE TABLE dbo.Explicaciones_SHAP
     prediccion_id       BIGINT          NOT NULL,
     grupo               NVARCHAR(50)    NOT NULL,   -- señal física: 'DV_pressure', 'Ciclo de trabajo'...
     senal               NVARCHAR(50)    NOT NULL,   -- variable principal del grupo
-    valor_shap          DECIMAL(12,8)   NOT NULL,   -- contribución del grupo a la salida del modelo
+    valor_shap          DECIMAL(12,8)   NOT NULL,   -- contribución del grupo a la salida del modelo (en XGBoost, el logit)
+    peso                DECIMAL(5,4)    NULL,       -- parte del empuje hacia la alarma (0-1): lo que ve el operario
     valor_senal         DECIMAL(12,4)   NULL,       -- valor de la variable principal
     orden               TINYINT         NOT NULL,   -- 1 = mayor contribución
 

@@ -11,6 +11,12 @@ cero durante las doce horas previas.
 Hipótesis a contrastar: ¿parte de esa antelación viene de mirar también
 hacia abajo?
 
+Revisión del 13/10/2026: esas horas «planas en cero» antes de la #1 eran un
+tramo congelado del registro (`notebooks/01_eda.ipynb`, sección 2.4), y la
+anticipación que encontró la primera versión salía de él. Desde que el
+cálculo de variables quita los tramos congelados, desaparece. Ver la
+conclusión.
+
 Método: para cada señal se calcula una puntuación robusta de desviación
 respecto a su propia normalidad de los siete días anteriores (mediana y MAD,
 ambas causales), y se comparan dos criterios de alarma:
@@ -205,26 +211,28 @@ def main() -> None:
     print("CONCLUSIÓN")
     print("=" * 66)
     print("""
-Mirar en ambos sentidos SÍ aporta, y justo donde se esperaba.
+Mirar en ambos sentidos NO compensa con estos datos. El resultado de la
+primera versión era un artefacto del registro.
 
-En las 24 h previas a la incidencia #1 la puntuación unidireccional se
-queda en 2,2 —nada— y la bidireccional llega a 7,2, disparada por
-`std_TP2_60min` anormalmente BAJA: la presión dejó de oscilar porque el
-compresor dejó de ciclar. Un criterio que solo mira hacia arriba es ciego a
-eso por construcción. Con umbral 4, la detección de la #1 pasa de coincidir
-con el inicio de la ventana a adelantarse 14 horas (39 h de margen sobre la
-intervención, frente a 25).
+Aquella versión adelantaba 14 horas la detección de la incidencia #1: en
+las 24 h previas, la puntuación bidireccional llegaba a 7,2, disparada por
+`std_TP2_60min` anormalmente BAJA. Esas horas eran un tramo congelado
+(17/04 09:20 → 18/04 00:18; notebooks/01_eda.ipynb, sección 2.4): la
+variabilidad era exactamente cero porque el registro repetía la misma
+lectura. Sin los tramos congelados, la bidireccional se queda en 2,8 y los
+dos criterios detectan la #1 a la misma hora.
 
 En el resto, la señal previa es la esperada: la #4 anuncia la avería hacia
-arriba (15,8, su rampa de degradación), la #2 apenas (4,7) y la #3 nada
-(1,2): aparece de golpe.
+arriba (15,8, su rampa de degradación), la #2 algo (6,0) y la #3 nada (1,4):
+aparece de golpe. La bidireccional solo adelanta la #2, cuatro horas.
 
-Referencia: el LSTM-Autoencoder de Davari et al. (SAC '24) da su alarma para
-la #1 a las 08:16 del 17 de abril; esta regla, a las 10:00 del mismo día.
-
-Coste: las falsas alarmas suben de 5,3 a 6,3 al mes con umbral 4. Son tasas
+Coste: con umbral 4, las falsas alarmas suben de 5,5 a 6,0 al mes. Son tasas
 altas porque es una regla de umbral contra la etiqueta de UCI, no un modelo:
 son línea base, no resultado.
+
+Referencia: el LSTM-Autoencoder de Davari et al. (SAC '24) da su alarma para
+la #1 a las 08:16 del 17 de abril, una hora antes de que empiece ese tramo
+congelado. Con estos datos no se puede saber qué vio.
 """.strip())
     print(f"\nFigura guardada en {ruta.relative_to(PROJECT_ROOT)}")
 

@@ -1,29 +1,32 @@
 ---
 id: F6
-titulo: Caída del bloque de señales digitales
+titulo: Registro congelado
 tipo: no_averia
-senales: COMP, DV_eletric, Towers, MPG, LPS, Pressure_switch, Oil_level, Caudal_impulses
+senales: TP2, TP3, H1, DV_pressure, Reservoirs, Motor_current, Oil_temperature, COMP, DV_eletric, Towers, MPG, LPS, Pressure_switch, Oil_level, Caudal_impulses
 revisada: no
 ---
 
 ## Qué es
 
-- Es un fallo momentáneo de la adquisición de datos: las ocho señales digitales leen 0 a la vez, durante 40 segundos como mucho. [NB01]
-- No es un estado del compresor: con todas a 0 las señales se contradicen, y en el 37 % de esos casos el motor está a corriente de carga. [NB01]
+- Es un fallo del registro de datos, no del compresor: durante horas, el registro repite la misma lectura una y otra vez. [NB01]
+- En MetroPT-3 pasa en nueve tramos, unas 170 horas en total; el más largo dura 62 horas seguidas. [NB01]
 
 ## Cómo se ve en las señales
 
-- Las ocho señales digitales a 0 en la misma muestra, mientras las analógicas siguen dando valores. [NB01]
+- Las siete señales analógicas (presiones, corriente del motor y temperatura del aceite) repiten exactamente el mismo valor en 30 lecturas seguidas o más. Con datos reales, nunca se repite más de una lectura seguida. [NB01]
+- Las lecturas llegan cada 12 segundos en lugar de cada 10, las torres del secador no se turnan, y una de cada cinco lecturas sale con las ocho señales digitales a cero a la vez. [NB01]
+- La lectura repetida puede ser cualquiera: el compresor parado, en vacío, en carga o incluso una imposible, con la válvula de salida en carga y el compresor sin admisión. [NB01]
 
 ## Qué comprobar
 
-- Nada en el compresor: es un problema de los datos, y el sistema ya anula estas caídas antes de calcular las variables. [NB01]
-- Si se repiten a menudo, el sistema de adquisición: el 36 % de todas las caídas se concentró en el bloque del 22 al 25 de junio. [NB01]
+- Nada en el compresor: hay que revisar el sistema que registra los datos. [NB01]
+- Mientras dure, las señales no dicen nada del estado real del compresor: hay que esperar a que vuelvan a llegar lecturas reales antes de sacar conclusiones. [NB01]
 
 ## Gravedad
 
-- Baja: no afecta al compresor. Sin corregirla, una avería de carga continua salía troceada en varias alarmas. [NB01]
+- Baja para el compresor, que no se ve afectado. Pero mientras dura, una avería real pasaría desapercibida, porque no hay datos. [NB01]
 
 ## Casos documentados
 
-- En MetroPT-3 hay 10.226 muestras con esta caída (el 0,67 % del registro), concentradas en junio. [NB01]
+- Los dos periodos de carga «sin explicación» de MetroPT-3, del 20 al 21 de abril y del 22 al 25 de junio, son tramos congelados: el registro repite una lectura en carga o una contradictoria. [NB01]
+- Las 10.226 lecturas con las ocho digitales a cero a la vez (el 0,67 % del registro), que se tenían por caídas sueltas del bloque digital, están todas dentro de estos tramos. [NB01]

@@ -1,8 +1,9 @@
 """Carga, etiquetado y control de continuidad temporal del dataset MetroPT-3.
 
 Estas funciones son la única fuente de verdad para construir la etiqueta de
-fallo: el EDA, el entrenamiento y la futura ingesta a SQL Server importan de
-aquí, de modo que ningún módulo pueda etiquetar de forma distinta.
+fallo y para decidir qué lecturas no son datos: el EDA, el cálculo de
+variables y la ingesta a SQL Server importan de aquí, de modo que ningún
+módulo pueda etiquetar ni filtrar de forma distinta.
 """
 
 from __future__ import annotations
@@ -11,10 +12,13 @@ import numpy as np
 import pandas as pd
 
 from src.config import (
+    ANALOG_COLS,
     DATA_CSV,
     DIGITAL_COLS,
     FAILURE_WINDOWS,
+    FROZEN_MIN_READINGS,
     SAMPLING_SECONDS,
+    SENSOR_COLS,
     TIMESTAMP_COL,
 )
 
@@ -149,8 +153,12 @@ def mask_digital_dropouts(data: pd.DataFrame) -> pd.DataFrame:
 
     Tratarlas como ceros haría creer que el compresor está en vacío. Se
     marcan como nulas, y las analógicas de esas mismas lecturas se conservan.
-    El resto del tramo congelado no se toca: quitarlo entero es una decisión
-    pendiente (EDA, sección 12).
+
+    Desde que el cálculo de variables quita los tramos congelados enteros
+    (`mask_frozen_stretches()`), en MetroPT-3 esta función ya no anula nada
+    allí. Se conserva porque la ingesta a SQL la usa (la base guarda la
+    telemetría tal como llega, con estas lecturas anuladas) y como
+    salvaguarda: una lectura así nunca es un estado del compresor.
 
     Args:
         data: DataFrame con las columnas digitales.
@@ -161,6 +169,80 @@ def mask_digital_dropouts(data: pd.DataFrame) -> pd.DataFrame:
     data = data.copy()
     caida = (data[DIGITAL_COLS] == 0).all(axis=1)
     data.loc[caida, DIGITAL_COLS] = np.nan
+    return data
+
+
+def find_frozen_readings(data: pd.DataFrame,
+                         min_readings: int = FROZEN_MIN_READINGS) -> pd.Series:
+    """Marca las lecturas de los tramos congelados del registro.
+
+    En nueve tramos, unas 170 horas (el 3,4 % de las lecturas), el sistema de
+    adquisición repite la misma lectura cada 12 segundos en lugar de medir
+    cada 10: las siete analógicas no cambian durante horas, las torres no se
+    turnan y una de cada cinco lecturas sale con las ocho digitales a cero
+    (`notebooks/01_eda.ipynb`, sección 2.4). No son datos del compresor.
+
+    Se buscan como rachas de al menos `min_readings` lecturas seguidas con las
+    siete analógicas idénticas a la anterior. La primera lectura de cada
+    racha, la que se repite después, también forma parte del tramo. Con datos
+    reales no hay término medio: fuera de los tramos, las siete analógicas
+    nunca repiten más de una lectura seguida. El resultado es el mismo con
+    las analógicas a cuatro decimales, como las guarda la base.
+
+    Args:
+        data: telemetría cruda, ordenada por timestamp.
+        min_readings: longitud mínima de la racha.
+
+    Returns:
+        Serie booleana alineada con `data`, True en las lecturas congeladas.
+    """
+    iguales = (data[ANALOG_COLS].diff() == 0).all(axis=1)
+    racha = (iguales != iguales.shift()).cumsum()
+    congelado = iguales & (iguales.groupby(racha).transform("size") >= min_readings)
+    return congelado | congelado.shift(-1, fill_value=False)
+
+
+def frozen_stretches(data: pd.DataFrame,
+                     min_readings: int = FROZEN_MIN_READINGS) -> pd.DataFrame:
+    """Los tramos congelados del registro, uno por fila.
+
+    `detectable` es la lectura con la que la racha llega a `min_readings`
+    repeticiones: antes de ella nadie podría saber que el registro está
+    congelado. La API la usa para avisar sin mirar el futuro.
+
+    Args:
+        data: telemetría cruda, ordenada por timestamp.
+        min_readings: longitud mínima de la racha (`find_frozen_readings`).
+
+    Returns:
+        DataFrame con `inicio`, `detectable`, `fin` y `lecturas` de cada tramo.
+    """
+    congelado = find_frozen_readings(data, min_readings)
+    bloque = (congelado != congelado.shift()).cumsum()
+    ts = data[TIMESTAMP_COL]
+    filas = [{"inicio": t.iloc[0], "detectable": t.iloc[min(min_readings, len(t) - 1)],
+              "fin": t.iloc[-1], "lecturas": len(t)}
+             for _, t in ts[congelado].groupby(bloque[congelado])]
+    return pd.DataFrame(filas, columns=["inicio", "detectable", "fin", "lecturas"])
+
+
+def mask_frozen_stretches(data: pd.DataFrame) -> pd.DataFrame:
+    """Anula las quince señales en los tramos congelados del registro.
+
+    Las filas se conservan, para que las etiquetas sigan contando igual; las
+    señales pasan a nulas, como si la lectura no hubiera llegado. Al agregar
+    a un minuto (`src/data/features.py`), esos minutos se quedan sin lecturas
+    válidas y se descartan: cada tramo congelado se trata como un hueco del
+    registro, y ninguna ventana móvil lo cruza.
+
+    Args:
+        data: telemetría cruda, ordenada por timestamp.
+
+    Returns:
+        Copia con las señales a NaN en las lecturas congeladas.
+    """
+    data = data.copy()
+    data.loc[find_frozen_readings(data), SENSOR_COLS] = np.nan
     return data
 
 

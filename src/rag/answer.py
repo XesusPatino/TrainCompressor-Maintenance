@@ -94,7 +94,7 @@ def responder_alarma(tabla, alarma, fichas: dict, motivos=None,
         "minutos": minutos,
         "se_ve": describir(estado),
         "motivos": ([] if motivos is None else
-                    motivos[["grupo", "senal", "valor_senal", "valor_shap"]].to_dict("records")),
+                    motivos[["grupo", "senal", "valor_senal", "valor_shap", "peso"]].to_dict("records")),
         "patron": patron_senales,
         "compatibles": [{"ficha": f, "titulo": fichas[f]["titulo"]} for f in ids],
         "comprobar": comprobar,
@@ -173,7 +173,7 @@ def como_texto(respuesta: dict, catalogo: dict | None = None) -> str:
         if respuesta["motivos"]:
             lineas += ["", "Por qué ha saltado (motivos del modelo, SHAP)"]
             lineas += [f"  {n}. {m['grupo']}: {m['senal']} = {_num(m['valor_senal'])} "
-                       f"({_num(m['valor_shap'], '+.2f')} de probabilidad)"
+                       f"({round(100 * m['peso'])} % del empuje hacia la alarma)"
                        for n, m in enumerate(respuesta["motivos"], 1)]
         if respuesta["compatibles"]:
             lineas += ["", f"Compatible con (patrón de señales «{respuesta['patron']}»; "
