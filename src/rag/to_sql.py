@@ -1,4 +1,4 @@
-"""Carga de las fichas del asistente en SQL Server (paso 9, bloque 6).
+"""Carga de las fichas del asistente en SQL Server (fase 8, base de datos).
 
 Una fila por ficha en `Base_Conocimiento_RAG` y una por frase en
 `Fragmentos_RAG`, con su sección y sus fuentes: es el texto auditable de cada

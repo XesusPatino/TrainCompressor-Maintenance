@@ -15,9 +15,9 @@ revisada: no
 
 ## Cómo se ve en las señales
 
-- En MetroPT-3, las averías de firma B (episodios 14 a 16, en julio) tienen `DV_pressure` normal, la presión del panel (`TP3`) con mínimos de 1,2 a 5,9 bar y `LPS` activo entre el 30 % y el 100 % del tiempo. [NB03] [DSAA21]
-- Una caída de presión con `LPS` activo es compatible con esta avería, pero también con la del secador (F1), que en 2022 produjo caídas de presión con `LPS`. [MPT22] [NB03]
-- El modelo no usa `LPS` y casi no usa `TP3`: en las alarmas de firma B sus motivos son el ciclo de trabajo y la corriente del motor, así que la firma B se reconoce mirando las señales. [NB06]
+- En MetroPT-3, las averías de firma B (episodios 14 a 16, en julio) tienen `DV_pressure` normal, la presión del panel (`TP3`) con mínimos de 1,2 a 5,9 bar y `LPS` activo entre el 30 % y el 100 % del tiempo. [NB01] [DSAA21]
+- Una caída de presión con `LPS` activo es compatible con esta avería, pero también con la del secador (F1), que en 2022 produjo caídas de presión con `LPS`. [MPT22] [NB01]
+- El modelo no usa `LPS` y casi no usa `TP3`: en las alarmas de firma B sus motivos son el ciclo de trabajo y la corriente del motor, así que la firma B se reconoce mirando las señales. [NB05]
 
 ## Qué comprobar
 

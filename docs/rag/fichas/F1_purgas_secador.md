@@ -15,11 +15,11 @@ revisada: no
 
 ## Cómo se ve en las señales
 
-- En MetroPT-3, las averías de firma A (episodios 1 a 13 del informe del experto) tienen `DV_pressure` entre 1,4 y 2,4 bar con el compresor en carga, frente a unos 0 bar en operación normal. [NB03] [DSAA21]
-- En la firma A el compresor no para de trabajar, pero el panel mantiene la presión y el presostato de baja (`LPS`) no se activa. [NB03]
-- Una `DV_pressure` alta en carga es compatible con aire que escapa por la descarga de las torres, pero es una hipótesis: ninguna fuente asigna un componente a las averías de MetroPT-3. [NB03] [MPT22]
+- En MetroPT-3, las averías de firma A (episodios 1 a 13 del informe del experto) tienen `DV_pressure` entre 1,4 y 2,4 bar con el compresor en carga, frente a unos 0 bar en operación normal. [NB01] [DSAA21]
+- En la firma A el compresor no para de trabajar, pero el panel mantiene la presión y el presostato de baja (`LPS`) no se activa. [NB01]
+- Una `DV_pressure` alta en carga es compatible con aire que escapa por la descarga de las torres, pero es una hipótesis: ninguna fuente asigna un componente a las averías de MetroPT-3. [NB01] [MPT22]
 - En el caso de 2022 hubo además grandes caídas de presión y se activó `LPS`: esta avería también puede verse como una pérdida de presión. [MPT22]
-- En las alarmas de firma A, los motivos del modelo son el ciclo de trabajo y `DV_pressure`, a veces con la corriente del motor. [NB06]
+- En las alarmas de firma A, los motivos del modelo son el ciclo de trabajo y `DV_pressure`, a veces con la corriente del motor. [NB05]
 
 ## Qué comprobar
 

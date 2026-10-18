@@ -1,10 +1,10 @@
 """Base de conocimiento del asistente: lee las fichas y las parte en fragmentos.
 
-Paso 9 (`src/rag/plan_rag.md`). Las fichas (`docs/rag/fichas/`) son ficheros
+Fase 6 (`src/rag/plan_rag.md`). Las fichas (`docs/rag/fichas/`) son ficheros
 Markdown con una cabecera y cinco secciones de viñetas. Cada viñeta es un
 fragmento: la unidad que indexan los buscadores (`retrieval.py`).
 
-La única regla que se comprueba es la del paso 9: **cada viñeta cita al menos
+La única regla que se comprueba es la del plan del asistente: **cada viñeta cita al menos
 una fuente del catálogo** (`docs/rag/fuentes.md`), escrita entre corchetes,
 p. ej. `[MPT22]`. Así ninguna frase que llegue al operario sale de la nada.
 """

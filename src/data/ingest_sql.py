@@ -1,4 +1,4 @@
-"""Montaje de la base de datos y carga de la telemetría (paso 4).
+"""Montaje de la base de datos y carga de la telemetría (fase 8).
 
 Crea la base en SQL Server, ejecuta los tres scripts de `sql/`, carga las
 1,5 millones de lecturas del CSV en `Telemetria_MES` y da de alta en
@@ -54,7 +54,7 @@ SCRIPTS = ("01_schema.sql", "02_datos_maestros.sql", "03_vistas.sql")
 FILAS_POR_LOTE = 50_000
 
 # El Random Forest es el detector del sistema; el Isolation Forest se guarda
-# para comparar, pero no da alarmas (notebooks/05_isolation_forest.ipynb).
+# para comparar, pero no da alarmas (notebooks/04_isolation_forest.ipynb).
 MODELO_ACTIVO = "supervisado_random_forest_v1.0.joblib"
 
 

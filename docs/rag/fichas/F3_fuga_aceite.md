@@ -16,7 +16,7 @@ revisada: no
 
 - En el caso de 2022, la temperatura del aceite mostró patrones irregulares, señal de un problema en el sistema de aceite. [MPT22]
 - En MetroPT-3 no hay ningún caso documentado de esta avería, así que no hay una firma medida en este dataset. [DSAA21] [UCI-DD]
-- La temperatura del aceite sube en todas las averías de MetroPT-3, entre 6 y 17 °C por encima de lo normal en su mes: una temperatura alta, por sí sola, no distingue esta avería de una fuga de aire. [NB03]
+- La temperatura del aceite sube en todas las averías de MetroPT-3, entre 6 y 17 °C por encima de lo normal en su mes: una temperatura alta, por sí sola, no distingue esta avería de una fuga de aire. [NB01]
 
 ## Qué comprobar
 

@@ -1,6 +1,6 @@
-"""Respuesta del asistente con plantilla fija (paso 9, bloque 5).
+"""Respuesta del asistente con plantilla fija (fase 7).
 
-Hay dos caminos, decididos con la evaluación de `notebooks/07_rag.ipynb`:
+Hay dos caminos, decididos con la evaluación de `notebooks/06_rag.ipynb`:
 
 - **Ante una alarma**, las fichas las elige el patrón de señales
   (`alarm.patron()`), no un buscador: con alarmas, buscar por texto no
@@ -26,7 +26,7 @@ from src.rag.knowledge import fuentes_del_catalogo
 from src.rag.preprocess import limpiar
 
 # Umbral de «no lo sé» de TF-IDF, elegido con las preguntas impares de
-# `docs/rag/evaluacion/preguntas_autor.md` (`notebooks/07_rag.ipynb`, 6.1).
+# `docs/rag/evaluacion/preguntas_autor.md` (`notebooks/06_rag.ipynb`, 6.1).
 # Es orientativo, porque solo había 5 preguntas fuera de alcance, y hay que
 # volver a elegirlo si cambian las fichas.
 UMBRAL_NO_LO_SE = 0.36

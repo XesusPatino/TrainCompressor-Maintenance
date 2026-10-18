@@ -139,16 +139,18 @@ def find_time_gaps(data: pd.DataFrame, threshold_seconds: int = 60) -> pd.DataFr
 def mask_digital_dropouts(data: pd.DataFrame) -> pd.DataFrame:
     """Anula las lecturas digitales de las caídas del bloque de adquisición.
 
-    En 10.226 muestras (0,67 % del registro) las ocho señales digitales leen
-    0 a la vez, en ráfagas de una a cuatro muestras. No es un estado físico:
-    con todas a cero, `COMP` diría que el compresor admite aire y
-    `DV_eletric` que no comprime, y en el 37 % de esos casos el motor está a
-    corriente de carga. Es un corte momentáneo de la adquisición digital
-    (`notebooks/03_eda_incidencias.ipynb`, sección 11).
+    En 10.226 lecturas (0,67 % del registro) las ocho señales digitales leen
+    0 a la vez. No es un estado físico: con todas a cero, `COMP` diría que el
+    compresor admite aire y `DV_eletric` que no comprime. Todas caen dentro
+    de los tramos congelados del registro (`notebooks/01_eda.ipynb`, sección
+    2.4): unas 170 horas en las que el sistema de adquisición repite la misma
+    lectura cada 12 segundos, y una de cada cinco sale con las digitales a
+    cero.
 
     Tratarlas como ceros haría creer que el compresor está en vacío. Se
-    marcan como nulas, y las analógicas de esas mismas muestras se conservan,
-    porque sí son válidas.
+    marcan como nulas, y las analógicas de esas mismas lecturas se conservan.
+    El resto del tramo congelado no se toca: quitarlo entero es una decisión
+    pendiente (EDA, sección 12).
 
     Args:
         data: DataFrame con las columnas digitales.

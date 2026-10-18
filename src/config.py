@@ -255,9 +255,11 @@ EXPERT_COVERAGE = ("2020-04-01", "2020-08-01")
 # ---------------------------------------------------------------------------
 # Periodos con el compresor en carga casi permanente, dentro del periodo que
 # cubre el informe del experto, pero sin ventana en ninguna fuente
-# (experiments/03_ventanas_experto.py y notebooks/03_eda_incidencias.ipynb).
-# No hay base para etiquetarlos como avería, pero tampoco para darlos por
-# operación normal. Por eso:
+# (experiments/03_ventanas_experto.py). El EDA (notebooks/01_eda.ipynb,
+# sección 11) encontró después que los dos son tramos congelados del
+# registro: el sistema de adquisición repite la misma lectura durante horas,
+# así que no son carga real del compresor. Ni avería ni operación normal:
+# no son datos. Por eso:
 #   - Se EXCLUYEN del entrenamiento: enseñar al modelo que horas de carga
 #     continua son "normales" sería entrenar con una etiqueta dudosa.
 #   - En la evaluación, una alarma sobre ellos se cuenta aparte: ni acierto
@@ -347,7 +349,7 @@ SQL_DIR = PROJECT_ROOT / "sql"
 EQUIPO_CODIGO = "APU-METRO-01"   # el equipo que da de alta sql/02_datos_maestros.sql
 
 # ---------------------------------------------------------------------------
-# API (paso 10) y dashboard (paso 11)
+# API (fase 9) y dashboard (fase 10)
 # ---------------------------------------------------------------------------
 # Dónde escucha la API (`api/main.py`), para el dashboard. Solo en el propio
 # portátil: es una prueba de concepto local, sin usuarios. Se escribe

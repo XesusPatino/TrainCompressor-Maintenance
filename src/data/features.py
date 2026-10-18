@@ -52,7 +52,7 @@ SEGMENT_GAP_SECONDS = 120
 # más corto quedaba entero sin esa variable y `dropna()` lo borraba de la
 # tabla. Así desaparecía la avería del 17 de julio (episodio 16 del experto):
 # el tren arranca tras 3 h parado ya averiado, y el tramo dura 48 minutos
-# (`notebooks/04_modelo_supervisado.ipynb`, análisis de errores).
+# (`notebooks/03_modelo_supervisado.ipynb`, análisis de errores).
 # 15 minutos bastan para que termine la recarga normal de un arranque, que
 # dura 4 minutos de mediana y 10 en el percentil 90. `None` restaura el
 # comportamiento anterior, solo para reproducir la comparación.

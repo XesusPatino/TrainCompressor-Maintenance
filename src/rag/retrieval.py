@@ -1,8 +1,8 @@
 """Buscadores del asistente: dada una pregunta, qué fichas encajan mejor.
 
-Paso 9 (`src/rag/plan_rag.md`). Cuatro formas de convertir un texto en un
+Fase 6 (`src/rag/plan_rag.md`). Cuatro formas de convertir un texto en un
 vector, todas del temario de NLP del máster, con la misma forma de uso para
-poder compararlas en `notebooks/07_rag.ipynb`:
+poder compararlas en `notebooks/06_rag.ipynb`:
 
 | Buscador                | Cómo representa el texto                              | Tema   |
 |-------------------------|-------------------------------------------------------|--------|

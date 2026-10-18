@@ -1,1 +1,1 @@
-"""API REST del sistema (paso 10). Ver `api/main.py`."""
+"""API REST del sistema (fase 9). Ver `api/main.py`."""

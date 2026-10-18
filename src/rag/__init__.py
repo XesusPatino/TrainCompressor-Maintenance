@@ -1,4 +1,4 @@
-"""Asistente RAG del paso 9: base de conocimiento, preprocesado, buscadores, alarmas y respuesta.
+"""Asistente RAG de las fases 6 y 7: base de conocimiento, preprocesado, buscadores, alarmas y respuesta.
 
 Nota para Windows: torch tiene que cargarse antes que pandas. Al importarse,
 pandas carga pyarrow, y pyarrow 18.1.0 trae su propia copia de una biblioteca

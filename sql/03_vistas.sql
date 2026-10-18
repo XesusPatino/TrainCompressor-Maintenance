@@ -178,7 +178,7 @@ GO
    empezado a apoyar en una señal que no debería — por ejemplo la
    temperatura del aceite, cuyo AUC el EDA encontró inflado por la estación.
    Agrega por `grupo` y no por variable: las variables de una misma señal
-   se reparten el mérito de forma arbitraria (notebooks/06_shap.ipynb).
+   se reparten el mérito de forma arbitraria (notebooks/05_shap.ipynb).
    --------------------------------------------------------------------------- */
 CREATE VIEW dbo.vw_ImportanciaSenales
 AS

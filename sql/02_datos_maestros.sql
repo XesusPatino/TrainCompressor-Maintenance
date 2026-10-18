@@ -133,7 +133,7 @@ GO
 /* ---------------------------------------------------------------------------
    Episodios sospechosos detectados en el análisis exploratorio
 
-   El EDA (notebooks/01_eda.ipynb, sección 9) encontró días con el compresor
+   El EDA (notebooks/01_eda.ipynb, sección 6) encontró días con el compresor
    en carga casi permanente — el mismo comportamiento que en las cuatro
    incidencias documentadas — sin ningún parte asociado.
 

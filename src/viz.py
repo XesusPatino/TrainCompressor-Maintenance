@@ -145,7 +145,7 @@ def plot_signed_heatmap(ax, data: pd.DataFrame, fmt: str = "{:+.2f}", limit=None
     """Mapa de calor de valores con signo, centrado en cero y anotado.
 
     Rojo empuja hacia la avería y azul la frena. Se usa para las
-    contribuciones SHAP medias por grupo de variables (`06_shap.ipynb`).
+    contribuciones SHAP medias por grupo de variables (`05_shap.ipynb`).
 
     Args:
         ax: eje de matplotlib.

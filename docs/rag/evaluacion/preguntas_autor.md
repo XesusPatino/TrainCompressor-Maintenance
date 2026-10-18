@@ -1,6 +1,6 @@
 # Preguntas de evaluación del asistente
 
-Son preguntas que podría hacer el operario de mantenimiento, en su lenguaje, con la ficha que debería salir en cada caso. `notebooks/07_rag.ipynb` las lee de la tabla de abajo y mide qué buscador encuentra la ficha correcta y cuál sabe decir «no lo sé».
+Son preguntas que podría hacer el operario de mantenimiento, en su lenguaje, con la ficha que debería salir en cada caso. `notebooks/06_rag.ipynb` las lee de la tabla de abajo y mide qué buscador encuentra la ficha correcta y cuál sabe decir «no lo sé».
 
 **Quién las ha escrito.** La idea inicial era que las escribiera el autor antes de ver el sistema. El 24/09/2026 el autor decidió que las redactara Claude, el asistente de programación del proyecto, con lenguaje coloquial de operario. Se fijaron antes de ejecutar los buscadores con ellas, y no se han retocado después.
 

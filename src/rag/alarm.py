@@ -1,13 +1,13 @@
 """De una alarma a una consulta en texto para los buscadores.
 
-Paso 9 (`src/rag/plan_rag.md`). Ante una alarma, el asistente describe con
+Fases 6 y 7 (`src/rag/plan_rag.md`). Ante una alarma, el asistente describe con
 palabras lo que se ve en las señales y busca con esa descripción, igual que
 con una pregunta del operario. Se miran los primeros 15 minutos de la alarma,
 los mismos que usa `explain_alarm()`: es lo que sabe el sistema al avisar.
 
 La descripción se hace con reglas sencillas sobre las señales crudas, no con
 SHAP, porque el Random Forest no usa `LPS` y casi no usa `TP3`
-(`notebooks/06_shap.ipynb`): sus motivos no bastan para ver la firma B.
+(`notebooks/05_shap.ipynb`): sus motivos no bastan para ver la firma B.
 
 Las frases no llevan negaciones («LPS inactivo», no «LPS no activo»): la
 limpieza quita «no» como palabra vacía y le daría la vuelta al sentido.
@@ -30,7 +30,7 @@ CORRIENTE_CARGA = 4.7
 PRESION_LPS = 7.0
 
 # Una alarma que empieza en la primera hora de un tramo de registro es de
-# arranque: el mismo criterio que usó `notebooks/06_shap.ipynb`.
+# arranque: el mismo criterio que usó `notebooks/05_shap.ipynb`.
 MINUTOS_ARRANQUE = 60
 
 # Qué ficha debería salir con cada patrón de señales (tabla de evaluación de
@@ -95,7 +95,7 @@ def describir(estado: dict, solo_anomalo: bool = False) -> str:
     Con `solo_anomalo=True` se quitan las frases que dicen que algo está
     normal (el compresor alterna carga y vacío, corriente de carga,
     `DV_pressure` normal, `TP3` normal, `LPS` inactivo). Es la variante que
-    se probó a posteriori en `notebooks/07_rag.ipynb`: esas frases se
+    se probó a posteriori en `notebooks/06_rag.ipynb`: esas frases se
     repiten en casi todas las alarmas y tapan la que distingue.
     """
     frases = []  # (frase, si dice que algo está normal)
@@ -128,7 +128,7 @@ def describir(estado: dict, solo_anomalo: bool = False) -> str:
 def patron(estado: dict) -> str:
     """El patrón de señales, y con él las fichas compatibles (`FICHAS_POR_PATRON`).
 
-    Nació para evaluar los buscadores (`notebooks/07_rag.ipynb`). Desde el
+    Nació para evaluar los buscadores (`notebooks/06_rag.ipynb`). Desde el
     bloque 5 (decisión del autor del 24/09/2026) es también lo que elige las
     fichas ante una alarma (`answer.responder_alarma()`), y el dashboard lo
     usa para colorear la pieza afectada (`src/sistema.py`).

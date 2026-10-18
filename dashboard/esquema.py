@@ -1,4 +1,4 @@
-"""El esquema de la unidad de producción de aire, en SVG (dashboard, paso 11).
+"""El esquema de la unidad de producción de aire, en SVG (dashboard, fase 10).
 
 Separado de `app.py` para poder dibujarlo y revisarlo sin Streamlit: solo
 necesita las piezas que devuelve la API (`/predict` → `equipo`), en el

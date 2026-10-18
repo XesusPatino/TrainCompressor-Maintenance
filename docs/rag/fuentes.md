@@ -30,10 +30,10 @@ Títulos y licencias comprobados sobre cada fichero descargado; en las patentes,
 |---|---|---|
 | `UCI-DD` | `docs/Data Description_Metro.pdf` (UCI, dataset 791) | Función de cada señal de MetroPT-3 y los 4 partes de avería |
 | `DSAA21` | `docs/papers/davari2021_dsaa.md` | Las 21 ventanas del experto de la operadora |
-| `NB03` | `notebooks/03_eda_incidencias.ipynb` | Firmas A y B, caídas del bloque digital (secc. 11), zona gris del 22-25 de junio (secc. 10) |
-| `NB04` | `notebooks/04_modelo_supervisado.ipynb` | Falsas alarmas de la regla con el motor parado; la alarma del 8 de junio |
-| `NB05` | `notebooks/05_isolation_forest.ipynb` | Falsas alarmas de arranque del detector no supervisado |
-| `NB06` | `notebooks/06_shap.ipynb` | Motivos de cada alarma por señal física; el modelo no usa `LPS` |
+| `NB01` | `notebooks/01_eda.ipynb` | Análisis exploratorio: tramos congelados y lecturas con las digitales a cero (secc. 2.4), firmas A y B (secc. 9), aceite frente a su mes (secc. 10.1), periodos sin etiqueta (secc. 11) |
+| `NB03` | `notebooks/03_modelo_supervisado.ipynb` | Falsas alarmas de la regla con el motor parado; la alarma del 8 de junio |
+| `NB04` | `notebooks/04_isolation_forest.ipynb` | Falsas alarmas de arranque del detector no supervisado |
+| `NB05` | `notebooks/05_shap.ipynb` | Motivos de cada alarma por señal física; el modelo no usa `LPS` |
 | `CFG` | `src/config.py` | Zonas grises (`UNLABELED_ANOMALIES`) con su motivo; parámetros del proyecto |
 
 ## Pendientes

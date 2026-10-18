@@ -1,6 +1,6 @@
 """Explicabilidad con SHAP de los dos modelos del sistema.
 
-Paso 8 del plan. Un operario no actúa sobre un número opaco, y un tribunal
+Fase 5 del plan. Un operario no actúa sobre un número opaco, y un tribunal
 preguntará qué ha aprendido de verdad el modelo. SHAP responde a las dos
 cosas con la misma herramienta: reparte la salida de cada predicción entre
 las variables de entrada, de modo que la suma de las contribuciones más un
@@ -166,7 +166,7 @@ def top_contributions(shap_row: pd.Series, x_row: pd.Series, k: int = 3,
 
     - `level="grupo"` (por defecto): las `k` señales físicas que más suman,
       cada una con su variable principal y el valor de esa variable. Es la
-      explicación útil para el operario y para el asistente del paso 9. Por
+      explicación útil para el operario y para el asistente (fases 6 y 7). Por
       variable sueltas, la misma información sale repetida: `DV_pressure` y
       `DV_pressure_vs_base` ocupan dos de los cinco primeros puestos diciendo
       lo mismo.

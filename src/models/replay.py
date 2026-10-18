@@ -1,4 +1,4 @@
-"""Reproducción de junio-julio de 2020 sobre la base de datos (paso 10, bloque 1).
+"""Reproducción de junio-julio de 2020 sobre la base de datos (fase 9, bloque 1).
 
 Los datos de MetroPT-3 son de 2020, así que el sistema no puede enseñarse en
 tiempo real: se enseña reproduciéndolos. Este módulo hace el trabajo del
@@ -10,8 +10,8 @@ defiende como sistema MES:
 3. Pasa cada minuto por el modelo activo de la tabla `Modelos` (el Random
    Forest) y guarda la predicción en `Predicciones_ML`.
 4. En los minutos que pasan el umbral, guarda en `Explicaciones_SHAP` los
-   motivos por señal física, con el criterio de `notebooks/06_shap.ipynb`.
-5. Evalúa el resultado por episodio, que tiene que ser el del notebook 04.
+   motivos por señal física, con el criterio de `notebooks/05_shap.ipynb`.
+5. Evalúa el resultado por episodio, que tiene que ser el del notebook 03.
 
 Se calcula todo de una vez, no minuto a minuto: las variables solo miran
 hacia atrás (`src/data/features.py`), así que cada minuto sale igual que
@@ -179,7 +179,7 @@ def guardar(con: pyodbc.Connection, modelo_id: int, umbral: float, predicciones:
 
 
 def evaluar(tabla: pd.DataFrame, predicciones: pd.DataFrame, umbral: float) -> dict:
-    """Evaluación por episodio del periodo, con la misma función que el notebook 04.
+    """Evaluación por episodio del periodo, con la misma función que el notebook 03.
 
     La tabla tiene que venir etiquetada (`tabla_del_periodo(etiqueta=...)`).
     Se etiqueta cada lectura y no cada minuto, como en el notebook: en los
@@ -215,7 +215,7 @@ if __name__ == "__main__":
         print("4. Guardado en Predicciones_ML y Explicaciones_SHAP")
         guardar(con, modelo_id, guardado["umbral"], predicciones, explicaciones)
 
-    print("5. Resultado por episodio (tiene que ser el del notebook 04)")
+    print("5. Resultado por episodio (tiene que ser el del notebook 03)")
     r = evaluar(tabla, predicciones, guardado["umbral"])
     for clave, valor in summary_row("Random Forest, desde la base", r).items():
         print(f"   {clave}: {valor}")

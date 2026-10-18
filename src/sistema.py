@@ -1,4 +1,4 @@
-"""Lo que sabe el sistema en un minuto dado: la lógica de la API (paso 10, bloque 2).
+"""Lo que sabe el sistema en un minuto dado: la lógica de la API (fase 9, bloque 2).
 
 La API (`api/main.py`) solo traduce peticiones web a los métodos de
 `Sistema`. Separarlos permite probar la lógica sin servidor.
@@ -19,12 +19,12 @@ el sistema sabía en ese minuto. Nunca mira datos posteriores.
   los 15 minutos y sigue activa hasta que pasa una hora sin superar el
   umbral.
 - **Los motivos de una alarma se recalculan** con `explain_alarm()`: SHAP
-  medio de sus 15 primeros minutos, igual que en los notebooks 06 y 08. Son
+  medio de sus 15 primeros minutos, igual que en los notebooks 05 y 07. Son
   15 filas y tarda menos de un segundo; se guardan en memoria, porque no
   cambian una vez confirmada.
 - **La respuesta del asistente** usa las fichas guardadas en la base, que
   son el texto auditado, y se actualiza con los minutos que lleva la alarma:
-  la firma B tarda en verse (`notebooks/08_asistente.ipynb`).
+  la firma B tarda en verse (`notebooks/07_asistente.ipynb`).
 - **El estado de cada pieza del equipo** (`equipo()`), para el esquema del
   dashboard: lo que se ve en el minuto y, si hay alarma, la pieza que señala
   el asistente, en rojo o en naranja según la gravedad de su ficha.
@@ -309,7 +309,7 @@ class Sistema:
         return alarmas[-1] if alarmas and alarmas[-1]["activa"] else None
 
     def _motivos_alarma(self, alarma: dict) -> pd.DataFrame:
-        """Motivos SHAP de una alarma: sus 15 primeros minutos, por señal física (notebook 06)."""
+        """Motivos SHAP de una alarma: sus 15 primeros minutos, por señal física (notebook 05)."""
         inicio = alarma["inicio"]
         if inicio not in self._motivos:
             ts = self.tabla[TIMESTAMP_COL]

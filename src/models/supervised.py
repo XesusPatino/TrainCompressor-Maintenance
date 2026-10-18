@@ -1,7 +1,7 @@
 """Modelo supervisado binario: avería / operación normal.
 
 Diseño fijado ANTES de mirar el conjunto de evaluación (ver CLAUDE.md y
-`notebooks/03_eda_incidencias.ipynb`):
+`notebooks/01_eda.ipynb`, parte 3):
 
 - **Etiqueta de entrenamiento:** la del informe del experto (DSAA 2021), con
   10 episodios en el periodo de entrenamiento frente a los 2 de UCI.
@@ -57,7 +57,7 @@ from src.models.evaluation import evaluate_episodes, mask_to_episodes
 UCI_COL = "failure_uci"
 
 # Umbral de `DV_pressure` (bar, mediana con el compresor en carga) que separa
-# la firma A de la B (`notebooks/03_eda_incidencias.ipynb`, sección 5).
+# la firma A de la B (`notebooks/01_eda.ipynb`, sección 9).
 SIGNATURE_DV_PRESSURE = 0.5
 
 # Rejilla de umbrales de probabilidad para la validación cruzada.
@@ -135,7 +135,7 @@ def uci_episodes(start=None, end=None) -> list:
 
 
 def episode_signature(tabla: pd.DataFrame, episodes: list) -> list:
-    """Firma A o B de cada episodio, con la regla de `03_eda_incidencias`.
+    """Firma A o B de cada episodio, con la regla del EDA (`01_eda.ipynb`, sección 9).
 
     A: `DV_pressure` alta con el compresor en carga (compatible con aire
     escapando por la descarga de las torres). B: `DV_pressure` normal

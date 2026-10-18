@@ -1,4 +1,4 @@
-"""API REST del sistema (paso 10, bloque 2).
+"""API REST del sistema (fase 9, bloque 2).
 
 Solo traduce peticiones web a los métodos de `src.sistema.Sistema`, que es
 donde está la lógica. Todas las consultas llevan un `momento` de 2020, el

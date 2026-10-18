@@ -314,7 +314,7 @@ GO
 
    Cada fila es un motivo de la alarma por SEÑAL FÍSICA (`grupo`), no por
    variable suelta: por variables, DV_pressure y DV_pressure_vs_base
-   ocuparían dos puestos diciendo lo mismo (notebooks/06_shap.ipynb,
+   ocuparían dos puestos diciendo lo mismo (notebooks/05_shap.ipynb,
    src/xai/explain.py). `senal` es la variable que más aporta dentro del
    grupo, y `valor_shap` la contribución del grupo entero. */
 CREATE TABLE dbo.Explicaciones_SHAP

@@ -1,4 +1,4 @@
-"""Dashboard del sistema (paso 11), versión 2: panel de telemetría en oscuro.
+"""Dashboard del sistema (fase 10), versión 2: panel de telemetría en oscuro.
 
 Inspirado en un panel de telemetría de F1 que enseñó el autor, con lo que
 tiene sentido para el compresor de un tren (decisiones del autor del

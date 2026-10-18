@@ -1,8 +1,8 @@
 """Detector de anomalías no supervisado: Isolation Forest.
 
-Paso 7 del plan. El modelo supervisado del paso 6 aprendió las averías que
+Fase 4 del plan. El modelo supervisado de la fase 3 aprendió las averías que
 vio al entrenar, que eran todas de firma A, y se le escapa una de las tres de
-firma B de julio (`notebooks/04_modelo_supervisado.ipynb`). Un detector de
+firma B de julio (`notebooks/03_modelo_supervisado.ipynb`). Un detector de
 anomalías no aprende averías: aprende cómo es la operación normal y marca lo
 que se aparta de ella. No necesita haber visto la firma B para señalarla.
 
@@ -26,7 +26,7 @@ abril-julio sería ajustarse al test:
 - **Misma política de alarma y misma evaluación por episodio** que el modelo
   supervisado, para que la comparación sea directa.
 
-Lo que cambió al evaluar (detalle en `notebooks/05_isolation_forest.ipynb`).
+Lo que cambió al evaluar (detalle en `notebooks/04_isolation_forest.ipynb`).
 La lista de arriba es el diseño de partida y se conserva para poder
 reproducirlo, pero dos de sus puntos no sobrevivieron:
 
@@ -265,7 +265,7 @@ def fit_sliding(tabla: pd.DataFrame, features: list, window_weeks: int = 4,
 
     Args:
         keep_models: si True, conserva el modelo y el umbral de cada semana,
-            para poder explicar después sus alarmas (paso 8, SHAP).
+            para poder explicar después sus alarmas (fase 5, SHAP).
 
     Returns:
         Diccionario con la puntuación relativa de cada fila (NaN en el

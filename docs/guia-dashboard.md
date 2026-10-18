@@ -209,7 +209,7 @@ En una alarma ya cerrada, el patrón es el de la alarma entera.
 
 ### Qué es exactamente una alarma
 
-Es la misma regla que se usó para evaluar el modelo en el notebook 04, aplicada en directo:
+Es la misma regla que se usó para evaluar el modelo en el notebook 03, aplicada en directo:
 1. **Minuto sobre el umbral:** el Random Forest da una probabilidad de 0,70 o más.
 2. **Se juntan los minutos sobre el umbral** que están a menos de 60 minutos unos de otros: forman un mismo episodio.
 3. **El episodio es una alarma cuando dura al menos 15 minutos**, del primero al último minuto sobre el umbral. Por eso la alarma del 5 de junio empieza a las 09:57 y no se confirma hasta las 10:12.
@@ -439,7 +439,7 @@ Qué fracción de cada minuto estuvo activa cada señal digital:
    | `CAC-DRY` | R. Marshall, *Desiccant Air Dryer Control* (2015) |
    | `UCI-DD` | La ficha oficial del dataset (`docs/Data Description_Metro.pdf`) |
    | `DSAA21` | El informe del experto de la operadora (Davari et al., DSAA 2021) |
-   | `NB03`-`NB06` | Los notebooks del proyecto que lo demuestran |
+   | `NB01`-`NB05` | Los notebooks del proyecto que lo demuestran |
    | `CFG` | Los parámetros del proyecto (`src/config.py`) |
 
    El catálogo completo, con sus licencias, está en `docs/rag/fuentes.md`.
@@ -471,7 +471,7 @@ Qué fracción de cada minuto estuvo activa cada señal digital:
 
 **Qué se ve según la firma:**
 - **Firma A:** ciclo de trabajo + `DV_pressure` (+ corriente).
-- **Firma B:** solo ciclo de trabajo + corriente. `DV_pressure` no sale porque **resta**: el modelo aprendió averías de firma A. Es el hallazgo principal de SHAP (notebook 06).
+- **Firma B:** solo ciclo de trabajo + corriente. `DV_pressure` no sale porque **resta**: el modelo aprendió averías de firma A. Es el hallazgo principal de SHAP (notebook 05).
 
 ---
 
@@ -494,7 +494,7 @@ Qué fracción de cada minuto estuvo activa cada señal digital:
   - «¿Por qué el compresor no para de cargar?»
   - «¿Qué compruebo si hay una fuga de aire?»
   - «¿Qué significa LPS?»
-- **Límites conocidos** (evaluación del notebook 07, con 30 preguntas de operario):
+- **Límites conocidos** (evaluación del notebook 06, con 30 preguntas de operario):
   - con respuesta en las fichas, se calla en 7 de 25;
   - cuando responde, enseña una ficha correcta 17 de 18 veces;
   - fuera de alcance, se calla en 4 de 5.
@@ -680,4 +680,4 @@ La API tiene su propia documentación, donde se puede probar cada petición: htt
 
 *Más detalle técnico, con las cifras y las decisiones:*
 - *`CLAUDE.md`, «Hechos verificados sobre la API» y «Hechos verificados sobre el dashboard»;*
-- *la hoja de ruta, `docs/hoja-ruta-tfm.pdf`, fases 10 y 11.*
+- *la hoja de ruta, `docs/hoja-ruta-tfm.pdf`, fases 9 y 10.*
