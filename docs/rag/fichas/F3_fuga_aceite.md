@@ -11,6 +11,7 @@ revisada: no
 - Fuga de aceite en el compresor de la unidad de producción de aire. [MPT22]
 - En un compresor de tornillo con inyección de aceite, el aceite lubrica los rodamientos y los rotores, hace de sello y retira la mayor parte del calor de la compresión. [DOE-SB]
 - `Oil_level` se activa cuando el nivel de aceite del compresor está por debajo de lo esperado, y `Oil_temperature` es la temperatura del aceite. [UCI-DD]
+- Pero en MetroPT-3 `Oil_level` está activa el 91 % del tiempo, y no casa con esa definición: o la ficha del dataset describe la señal al revés, o el aceite estuvo bajo casi todo el periodo. Por eso no sirve como indicador. [NB01]
 
 ## Cómo se ve en las señales
 

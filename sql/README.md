@@ -91,6 +91,7 @@ erDiagram
         nvarchar grupo
         nvarchar senal
         decimal valor_shap
+        decimal peso
         tinyint orden
     }
     Base_Conocimiento_RAG {
@@ -124,7 +125,7 @@ erDiagram
 
 **Las explicaciones SHAP van en tabla hija, no en una columna JSON.** El dashboard necesita agregar por señal — «qué sensor explica más alertas este mes» — y con JSON habría que abrir documento por documento.
 
-**Cada explicación se guarda por señal física (`grupo`), no por variable.** Añadido en la fase 5 (`notebooks/05_shap.ipynb`): variables de la misma señal, como `DV_pressure` y `DV_pressure_vs_base`, se reparten el mérito de forma arbitraria, y por variables una alarma se explicaría con dos puestos que dicen lo mismo. Cada fila guarda el grupo, su variable principal (`senal`) con su valor, y la contribución del grupo entero. `vw_ImportanciaSenales` agrega por `grupo`.
+**Cada explicación se guarda por señal física (`grupo`), no por variable.** Añadido en la fase 5 (`notebooks/05_shap.ipynb`): variables de la misma señal, como `DV_pressure` y `DV_pressure_vs_base`, se reparten el mérito de forma arbitraria, y por variables una alarma se explicaría con dos puestos que dicen lo mismo. Cada fila guarda el grupo, su variable principal (`senal`) con su valor, la contribución del grupo entero (`valor_shap`, en la escala del modelo: en XGBoost, el logit) y su parte del empuje hacia la alarma (`peso`, de 0 a 1), que es lo que ve el operario. `peso` se añadió el 13/10/2026, al pasar a XGBoost. `vw_ImportanciaSenales` agrega por `grupo`, con las dos medidas.
 
 **La tabla `Modelos` no es opcional.** Una predicción guardada sin saber qué modelo, con qué datos y con qué corte temporal se entrenó no es trazable, y una recomendación de mantenimiento que no se puede reconstruir no sirve para nada. Por eso `split_tipo` y `split_fecha_corte` son columnas propias y no un campo suelto dentro del JSON de métricas: son la decisión metodológica central del proyecto. Desde el 27/09/2026 también tienen columna propia la etiqueta con la que se entrenó (el proyecto tiene dos), el periodo de entrenamiento, el umbral, la política de alarma y las variables de entrada. Dar de alta un modelo es copiar los metadatos de su `.joblib` (`registrar_modelo()` en `src/data/ingest_sql.py`).
 
@@ -148,7 +149,7 @@ Los scripts están verificados sintácticamente lote a lote (28 de 29 lotes pars
 | Portátil personal | SQL Server 2025 Express (`localhost\SQLEXPRESS`) | SSMS 22 | ODBC Driver 18 |
 | Portátil de trabajo | LocalDB (`MSSQLLocalDB`) | — | ODBC Driver 17 |
 
-**Reproducción de junio-julio (28/09/2026):** 72.209 predicciones en `Predicciones_ML` y 8.891 motivos en `Explicaciones_SHAP`, de los 3.106 minutos que pasan el umbral. Con la telemetría leída de la base, el resultado por episodio es el del notebook 04.
+**Reproducción de junio-julio (rehecha el 13/10/2026, con XGBoost y sin los tramos congelados):** 66.737 predicciones en `Predicciones_ML` y 9.457 motivos en `Explicaciones_SHAP`, de los 3.312 minutos que pasan el umbral. Con la telemetría leída de la base, el resultado por episodio es el del notebook 03: 6 de 6 averías y 1 falsa alarma. La primera, del 28/09/2026 con el Random Forest, guardó 72.209 predicciones y 8.891 motivos.
 
 Los tres programas del portátil personal son gratuitos y los instaló el autor. El driver genérico `SQL Server` que trae Windows no sirve: es anterior a SQL Server 2008 y devuelve `DATETIME2` como texto.
 

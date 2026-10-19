@@ -8,6 +8,8 @@ lee como un documento único y no como un collage.
 
 from __future__ import annotations
 
+import locale
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -56,13 +58,81 @@ SIGNAL_COLORS = {
 
 FAILURE_COLOR = PALETTE["danger"]
 
+# Nombres de la configuración regional española, de más a menos habitual: el
+# primero que acepte el sistema da la coma decimal de los ejes (Linux usa
+# «es_ES.UTF-8»; Windows acepta también «es-ES» o «Spanish_Spain.1252»).
+SPANISH_LOCALES = ("es_ES.UTF-8", "es_ES", "es-ES", "Spanish_Spain.1252")
+
+
+def _spanish_numbers() -> bool:
+    """Pone los números en español (coma decimal, punto de miles) para matplotlib.
+
+    Solo cambia `LC_NUMERIC`, que es lo que lee matplotlib con
+    `axes.formatter.use_locale`. pandas y los f-strings no lo usan, así que
+    las tablas y los cálculos no cambian.
+
+    Returns:
+        True si el sistema tiene alguna configuración española; si no, los
+        ejes se quedan con el punto decimal.
+    """
+    for nombre in SPANISH_LOCALES:
+        try:
+            locale.setlocale(locale.LC_NUMERIC, nombre)
+            return True
+        except locale.Error:
+            continue
+    return False
+
+
+def format_number(valor: float, decimales: int = 1) -> str:
+    """Un número escrito en español, para los rótulos que se ponen a mano en las figuras.
+
+    Los ejes ya salen con coma decimal (`set_style`), pero el texto que se
+    escribe con f-strings, no: «12,5 %» en lugar de «12.5 %». Tampoco da
+    «-0,0» al redondear un número negativo muy pequeño.
+
+    Args:
+        valor: el número.
+        decimales: cifras decimales.
+
+    Returns:
+        El número con coma decimal y punto de miles (8.640; 0,25).
+    """
+    texto = f"{round(valor, decimales) + 0.0:,.{decimales}f}"   # + 0.0: quita el signo de -0.0
+    return texto.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def break_at_gaps(datos, max_gap: str = "60s"):
+    """Inserta un valor vacío en cada hueco del registro, para que las líneas se corten.
+
+    matplotlib une con una recta el último punto antes de un hueco y el
+    primero después, como si hubiera datos en medio. Los huecos no se
+    rellenan (`notebooks/01_eda.ipynb`, sección 2.3), y las figuras tampoco
+    deben aparentarlo.
+
+    Args:
+        datos: Series o DataFrame con índice temporal ordenado.
+        max_gap: separación a partir de la cual dos puntos seguidos se
+            consideran a los dos lados de un hueco («60s» con las lecturas
+            cada 10 s; «1h» con datos horarios).
+
+    Returns:
+        Copia con una fila vacía justo antes de cada punto que reanuda el registro.
+    """
+    indice = datos.index.to_series()
+    reanuda = indice[indice.diff() > pd.Timedelta(max_gap)]
+    vacios = pd.DatetimeIndex(reanuda - pd.Timedelta(seconds=1))
+    return datos.reindex(datos.index.union(vacios))
+
 
 def set_style() -> None:
     """Aplica el estilo del proyecto a matplotlib.
 
     Rejilla horizontal tenue, sin marcos superiores ni derechos, títulos
-    alineados a la izquierda y tipografía sobria. Se llama una vez al inicio
-    de cada notebook.
+    alineados a la izquierda y tipografía sobria. Los números de los ejes,
+    con coma decimal, como el texto de la memoria (decidido por el autor el
+    19/10/2026); los rótulos escritos a mano, con `format_number()`. Se llama
+    una vez al inicio de cada notebook.
     """
     plt.rcParams.update(
         {
@@ -96,6 +166,7 @@ def set_style() -> None:
             "legend.fontsize": 8.5,
             "lines.linewidth": 1.2,
             "axes.prop_cycle": plt.cycler(color=CYCLE),
+            "axes.formatter.use_locale": _spanish_numbers(),
         }
     )
 

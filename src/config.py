@@ -82,8 +82,8 @@ SIGNAL_INFO = {
         "unidad": "bar",
         "subsistema": "Depósitos",
         "descripcion": (
-            "Presión aguas abajo de los depósitos. Debería ser próxima a la "
-            "del panel neumático (TP3)."
+            "Presión de los depósitos de aire, que están aguas abajo del "
+            "panel neumático. Debería ser próxima a la del panel (TP3)."
         ),
     },
     "Motor_current": {
@@ -272,11 +272,16 @@ EXPERT_COVERAGE = ("2020-04-01", "2020-08-01")
 #
 # Desde el 13/10/2026 el cálculo de variables quita todos los tramos
 # congelados (`mask_frozen_stretches()`, en src/data/loader.py), y en la tabla
-# de variables estos periodos se quedan en 8 minutos. La lista se mantiene
-# hasta repetir la evaluación sin los tramos (fases 3 a 5).
+# de variables estos periodos se quedan en 8 minutos: los últimos de junio
+# (25/06, 05:27-05:34), ya con datos reales tras el fin del tramo. La
+# evaluación se repitió así (fases 3 a 5) y la lista se mantiene, decidido por
+# el autor el 19/10/2026: quitarla devolvería esos 8 minutos al entrenamiento
+# y obligaría a repetir todo para nada. Los periodos se marcaron por las
+# alarmas de la regla, en minutos, y no coinciden al segundo con los tramos
+# (`frozen_stretches()`).
 UNLABELED_ANOMALIES = [
-    ("2020-04-20 05:51", "2020-04-21 01:16", "carga continua tras la intervención de UCI #1"),
-    ("2020-06-22 15:40", "2020-06-25 05:34", "carga casi permanente sin firma A ni B"),
+    ("2020-04-20 05:51", "2020-04-21 01:16", "tramo congelado del registro, tras la intervención de UCI #1"),
+    ("2020-06-22 15:40", "2020-06-25 05:34", "tramo congelado del registro, 62 horas"),
 ]
 
 # ---------------------------------------------------------------------------

@@ -68,7 +68,7 @@ MOMENTOS = {
     "23 jun · registro congelado": ("2020-06-23T12:00", "El registro repite la misma lectura desde el 22 de "
                                                         "junio por la tarde: no son datos del compresor, y el "
                                                         "sistema avisa de que no son fiables (ficha F6)."),
-    "8 jul · firma B": ("2020-07-08T18:55", "Firma B, confirmada a los 45 minutos: compatible con una "
+    "8 jul · firma B": ("2020-07-08T18:55", "Firma B, confirmada a los 44 minutos: compatible con una "
                                             "pérdida en la tubería de los consumidores."),
     "15 jul · sin firma": ("2020-07-15T14:55", "Avería UCI #4 al confirmarse: todavía no se ve la firma."),
     "15 jul · firma B": ("2020-07-15T17:21", "Avería UCI #4 con el presostato de baja activo: la firma B, "
@@ -206,15 +206,17 @@ def _alternar() -> None:
 def franja_de_estado(estado: dict) -> str:
     alarma, p, umbral = estado["alarma"], estado["probabilidad"], estado["umbral"]
     congelado = estado.get("registro_congelado")
-    if congelado:
+    # Una alarma activa manda sobre el registro congelado: nunca se tapa una avería
+    # (decidido por el autor el 19/10/2026). El aviso del registro sale igual bajo el esquema.
+    if alarma:
+        inicio = pd.Timestamp(alarma["inicio"])
+        color, texto = COLOR["alarma"], (f"ALARMA · {alarma['patron']} · desde el {inicio:%d/%m a las %H:%M} · "
+                                         f"{duracion(alarma['minutos'])}")
+    elif congelado:
         desde = pd.Timestamp(congelado["desde"])
         color, texto = COLOR["parado"], (f"DATOS NO FIABLES · el registro repite la misma lectura desde el "
                                          f"{desde:%d/%m a las %H:%M}: sin probabilidad hasta que vuelvan "
                                          "datos reales")
-    elif alarma:
-        inicio = pd.Timestamp(alarma["inicio"])
-        color, texto = COLOR["alarma"], (f"ALARMA · {alarma['patron']} · desde el {inicio:%d/%m a las %H:%M} · "
-                                         f"{duracion(alarma['minutos'])}")
     elif estado["supera_umbral"]:
         color, texto = COLOR["aviso"], (f"AVISO · la probabilidad ({num(p)}) supera el umbral ({num(umbral)}): "
                                         "si sigue así 15 minutos, salta la alarma")

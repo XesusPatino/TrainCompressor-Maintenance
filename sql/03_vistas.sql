@@ -179,6 +179,13 @@ GO
    temperatura del aceite, cuyo AUC el EDA encontró inflado por la estación.
    Agrega por `grupo` y no por variable: las variables de una misma señal
    se reparten el mérito de forma arbitraria (notebooks/05_shap.ipynb).
+
+   Dos medidas de cuánto pesa cada señal:
+     impacto_medio  la contribución SHAP media, en la escala del modelo (en
+                    XGBoost, el logit): sirve para comparar señales de un
+                    mismo modelo, no entre modelos.
+     peso_medio     la parte media del empuje hacia la alarma (0-1), la que ve
+                    el operario. No depende de la escala (añadida el 19/10/2026).
    --------------------------------------------------------------------------- */
 CREATE VIEW dbo.vw_ImportanciaSenales
 AS
@@ -189,7 +196,8 @@ SELECT
     s.grupo,
     COUNT(*)                            AS n_apariciones,
     SUM(CASE WHEN s.orden = 1 THEN 1 ELSE 0 END) AS n_veces_principal,
-    CAST(AVG(ABS(s.valor_shap)) AS DECIMAL(12,8)) AS impacto_medio
+    CAST(AVG(ABS(s.valor_shap)) AS DECIMAL(12,8)) AS impacto_medio,
+    CAST(AVG(s.peso) AS DECIMAL(5,4))   AS peso_medio
 FROM dbo.Explicaciones_SHAP AS s
 INNER JOIN dbo.Predicciones_ML AS p ON p.prediccion_id = s.prediccion_id
 INNER JOIN dbo.Modelos AS m         ON m.modelo_id     = p.modelo_id

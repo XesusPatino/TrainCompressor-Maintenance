@@ -8,8 +8,8 @@ revisada: no
 
 ## Qué es
 
-- Al arrancar tras una parada, el compresor trabaja sin parar hasta recargar los depósitos. En los 158 arranques normales tras más de una hora parado, esa primera carga continua dura 4 minutos de mediana y 10 en el percentil 90. [NB03]
-- Las alarmas de arranque no coinciden con ninguna avería del informe del experto: es el funcionamiento normal al volver a poner la unidad en marcha. [NB04] [DSAA21]
+- Al arrancar tras una parada, el compresor trabaja sin parar hasta recargar los depósitos. En los arranques normales tras más de una hora parado, esa primera carga continua dura 4 minutos de mediana y 10 en el percentil 90. [NB03]
+- Un arranque normal no es una avería, pero una avería puede empezar en un arranque: el 17 de julio el tren volvió a funcionar ya averiado, y ese arranque es un episodio del informe del experto. [NB03] [DSAA21]
 
 ## Cómo se ve en las señales
 

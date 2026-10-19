@@ -47,3 +47,24 @@ Cada viñeta es un **fragmento**: la unidad que indexan los buscadores. Por eso 
 | F8 | Qué significa cada señal | glosario |
 
 **F8 no es un fichero:** `knowledge.py` la genera a partir de `SIGNAL_INFO` (`src/config.py`), para no copiar la descripción de las señales en dos sitios.
+
+## Pendiente de la revisión del autor
+
+**Ninguna ficha está revisada todavía** (`revisada: no` en F1-F7). Todas las ha escrito Claude, y los cambios de octubre también. El autor las revisará después del EDA y los modelos, que es lo que está mirando ahora: este apartado recoge qué cambió y qué conviene mirar con más cuidado.
+
+**Cambios del 13/10/2026** (los tramos congelados fuera y XGBoost como modelo de referencia):
+- **F6, reescrita entera:** ahora es «Registro congelado» (antes, «Caída del bloque de señales digitales», que resultó ser parte de los tramos congelados).
+- **F7, reescrita:** sus dos casos documentados eran tramos congelados. Ahora cita los días 12 y 29 de marzo.
+- **F1, F2, F4 y F5:** cifras y frases puestas al día con XGBoost.
+- **Pregunta P25** de la evaluación: espera F6 en lugar de F7 (nota en `docs/rag/evaluacion/preguntas_autor.md`).
+
+**Cambios del 19/10/2026** (los fallos que se habían detectado al revisar el proyecto):
+- **F1, gravedad:** empieza por la gravedad de los partes de UCI («high stress»), y la frase «la unidad no tiene redundancia» es ahora idéntica a la de F2 y F3, para que la respuesta no la repita.
+- **F3:** añadido que `Oil_level` está activa el 91 % del tiempo y no sirve como indicador.
+- **F4:** ya no dice que ninguna alarma de arranque fue avería (el 17 de julio lo fue), y no da el número de arranques normales, que depende de cómo se cuenten los huecos cortos del registro.
+- **F8 (`SIGNAL_INFO`):** `Reservoirs` es «la presión de los depósitos, que están aguas abajo del panel», y no «presión aguas abajo de los depósitos» (ver `docs/rag/fuentes.md`).
+
+**Para mirar con más cuidado:**
+- **El efecto de F6 y F7 en el asistente.** «Cómo se ve» de F7 repite el vocabulario de «todo normal» de las descripciones de alarma, y por eso F7 sale primera en casi todas. Con las fichas nuevas, la búsqueda por palabras acierta menos. No se ha retocado para recuperar las cifras, porque sería ajustar las fichas a la evaluación.
+- **F3 habla de «compresor de tornillo»** (con fuente `DOE-SB`), y ninguna fuente dice de qué tipo es el compresor de MetroPT-3.
+- **El umbral de «no lo sé»**: el sistema usa 0,36, y con las fichas nuevas el mismo método da 0,44. La decisión es del autor.

@@ -49,7 +49,7 @@ Las fases van de la 0 a la 10, y cada fase de análisis tiene su notebook con el
 | Volumen | 1.516.948 filas × 15 señales (7 analógicas + 8 digitales) |
 | Rango | 2020-02-01 → 2020-09-01 |
 | Muestreo | 10 s (0,1 Hz), verificado sobre los timestamps: el CSV publicado está diezmado 10:1 frente al 1 Hz adquirido |
-| Cobertura | ~176 días de datos sobre 213 de calendario (331 huecos de más de un minuto) |
+| Cobertura | ~176 días de datos sobre 213 de calendario, ~170 sin los tramos congelados (331 huecos de más de un minuto) |
 | Calidad | sin valores nulos ni duplicados, pero con nueve tramos (unas 170 horas) en los que el registro se congela y repite la misma lectura |
 | Etiqueta | **no viene en el CSV**: se construye cruzando los partes de mantenimiento (4 incidencias, todas fuga de aire) → 1,97 % de clase positiva. Etiqueta ampliada: 21 ventanas de fallo reportadas por el experto de la operadora entre abril y julio (16 episodios), publicadas en Davari et al., DSAA 2021 |
 

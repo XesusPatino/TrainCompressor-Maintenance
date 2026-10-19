@@ -57,6 +57,7 @@ Enlaces comprobados el 24/09/2026, solo con la cabecera HTTP, sin descargar:
 - **Discrepancias entre `MPT22` y `UCI-DD` en la descripción de señales:**
   - **H1:** en `UCI-DD`, presión por la caída al descargar el separador ciclónico; en `MPT22`, válvula que se activa por encima de 10,2 bar.
   - **`Pressure_switch`:** en `UCI-DD`, descarga en las torres de secado; en `MPT22`, presión detectada en la válvula piloto.
+  - **`Reservoirs`:** en `UCI-DD`, «the downstream pressure of the reservoirs», que debe ser próxima a la del panel (`TP3`); en `MPT22`, la presión dentro de los depósitos de aire. No se contradicen si se lee como la presión de los depósitos, que están aguas abajo del panel, como en la figura 4 de `DSAA21`. Hasta el 19/10/2026, `SIGNAL_INFO` (y con él el glosario F8) traducía «presión aguas abajo de los depósitos», que sugería otro punto de medida.
 
   El proyecto usa `UCI-DD`, que es la ficha de este dataset. Las fichas no mezclan las dos.
 - Las fuentes de aire comprimido industrial (`DOE-*`, `CAC-*`) describen **instalaciones fijas, no trenes**. Pueden respaldar el mecanismo de una avería, pero no un procedimiento de Metro do Porto.
