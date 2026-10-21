@@ -118,14 +118,6 @@ def mask_frozen_stretches(data: pd.DataFrame) -> pd.DataFrame:
     return data
 
 
-def add_segment_id(data: pd.DataFrame, threshold_seconds: int = 60) -> pd.DataFrame:
-    """Numera los tramos de registro continuo."""
-    data = data.copy()
-    delta = data[TIMESTAMP_COL].diff().dt.total_seconds()
-    data["segment_id"] = (delta > threshold_seconds).cumsum().astype(int)
-    return data
-
-
 def describe_sampling(data: pd.DataFrame) -> dict:
     """Rango, muestreo y días con datos."""
     delta = data[TIMESTAMP_COL].diff().dt.total_seconds().dropna()
