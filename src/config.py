@@ -217,8 +217,8 @@ ALARM_MIN_DURATION_MINUTES = 15
 # El fichero distribuido está diezmado 10:1.
 SAMPLING_SECONDS = 10
 
-# Tramos congelados: si hay menos de 30 lecturas en un tramo, se considera que 
-# el compresor está en carga casi permanente y no es un fallo real.
+# Tramo congelado: 30 lecturas seguidas o más (5 min) con las siete analógicas idénticas a la anterior. 
+# El registro repite el mismo dato; es un fallo de los datos, no del compresor, y se quita antes de calcular las variables.
 FROZEN_MIN_READINGS = 30
 # ---------------------------------------------------------------------------
 
