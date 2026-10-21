@@ -1,9 +1,5 @@
-"""Estilo visual común a todas las figuras del proyecto.
-
-Centralizar aquí la paleta y los rcParams evita que cada notebook invente su
-propio aspecto: las figuras del EDA, las de evaluación de modelos y las del
-dashboard comparten tipografía, colores y rejilla, de modo que la memoria se
-lee como un documento único y no como un collage.
+"""
+Estilo visual común a todas las figuras del proyecto.
 """
 
 from __future__ import annotations
@@ -17,23 +13,21 @@ from matplotlib.patches import FancyBboxPatch
 
 from src.config import FIGURES_DIR, SIGNAL_INFO, SUBSYSTEM_ORDER
 
-# ---------------------------------------------------------------------------
-# Paleta
-# ---------------------------------------------------------------------------
+# PALETA:
 PALETTE = {
     "ink": "#1f2933",        # texto y ejes
     "muted": "#7b8794",      # texto secundario
     "grid": "#e4e7eb",       # rejilla
-    "primary": "#2563eb",    # azul: señal principal
-    "secondary": "#0d9488",  # verde azulado: señal de apoyo
-    "accent": "#d97706",     # ámbar: destacados
-    "danger": "#dc2626",     # rojo: fallo / anomalía
+    "primary": "#2563eb",    # señal principal
+    "secondary": "#0d9488",  # señal de apoyo
+    "accent": "#d97706",     # destacados
+    "danger": "#dc2626",     # fallo / anomalía
     "violet": "#7c3aed",
     "pink": "#db2777",
     "surface": "#f8fafc",    # fondo de cajas
 }
 
-# Serie cualitativa para gráficos con varias señales a la vez.
+# Serie cualitativa para gráficos con varias señales a la vez
 CYCLE = [
     PALETTE["primary"],
     PALETTE["accent"],
@@ -44,8 +38,7 @@ CYCLE = [
     PALETTE["muted"],
 ]
 
-# Color fijo por señal analógica: la misma variable se ve del mismo color en
-# todas las figuras del documento.
+# Color fijo por señal analógica
 SIGNAL_COLORS = {
     "TP2": PALETTE["primary"],
     "TP3": PALETTE["secondary"],
@@ -58,23 +51,11 @@ SIGNAL_COLORS = {
 
 FAILURE_COLOR = PALETTE["danger"]
 
-# Nombres de la configuración regional española, de más a menos habitual: el
-# primero que acepte el sistema da la coma decimal de los ejes (Linux usa
-# «es_ES.UTF-8»; Windows acepta también «es-ES» o «Spanish_Spain.1252»).
 SPANISH_LOCALES = ("es_ES.UTF-8", "es_ES", "es-ES", "Spanish_Spain.1252")
 
 
 def _spanish_numbers() -> bool:
-    """Pone los números en español (coma decimal, punto de miles) para matplotlib.
-
-    Solo cambia `LC_NUMERIC`, que es lo que lee matplotlib con
-    `axes.formatter.use_locale`. pandas y los f-strings no lo usan, así que
-    las tablas y los cálculos no cambian.
-
-    Returns:
-        True si el sistema tiene alguna configuración española; si no, los
-        ejes se quedan con el punto decimal.
-    """
+    """Pone los números en español para matplotlib."""
     for nombre in SPANISH_LOCALES:
         try:
             locale.setlocale(locale.LC_NUMERIC, nombre)
@@ -85,40 +66,13 @@ def _spanish_numbers() -> bool:
 
 
 def format_number(valor: float, decimales: int = 1) -> str:
-    """Un número escrito en español, para los rótulos que se ponen a mano en las figuras.
-
-    Los ejes ya salen con coma decimal (`set_style`), pero el texto que se
-    escribe con f-strings, no: «12,5 %» en lugar de «12.5 %». Tampoco da
-    «-0,0» al redondear un número negativo muy pequeño.
-
-    Args:
-        valor: el número.
-        decimales: cifras decimales.
-
-    Returns:
-        El número con coma decimal y punto de miles (8.640; 0,25).
-    """
+    """El número con coma decimal y punto de miles (8.640; 0,25)."""
     texto = f"{round(valor, decimales) + 0.0:,.{decimales}f}"   # + 0.0: quita el signo de -0.0
     return texto.replace(",", "_").replace(".", ",").replace("_", ".")
 
 
 def break_at_gaps(datos, max_gap: str = "60s"):
-    """Inserta un valor vacío en cada hueco del registro, para que las líneas se corten.
-
-    matplotlib une con una recta el último punto antes de un hueco y el
-    primero después, como si hubiera datos en medio. Los huecos no se
-    rellenan (`notebooks/01_eda.ipynb`, sección 2.3), y las figuras tampoco
-    deben aparentarlo.
-
-    Args:
-        datos: Series o DataFrame con índice temporal ordenado.
-        max_gap: separación a partir de la cual dos puntos seguidos se
-            consideran a los dos lados de un hueco («60s» con las lecturas
-            cada 10 s; «1h» con datos horarios).
-
-    Returns:
-        Copia con una fila vacía justo antes de cada punto que reanuda el registro.
-    """
+    """Copia con una fila vacía justo antes de cada punto que reanuda el registro."""
     indice = datos.index.to_series()
     reanuda = indice[indice.diff() > pd.Timedelta(max_gap)]
     vacios = pd.DatetimeIndex(reanuda - pd.Timedelta(seconds=1))
@@ -126,14 +80,7 @@ def break_at_gaps(datos, max_gap: str = "60s"):
 
 
 def set_style() -> None:
-    """Aplica el estilo del proyecto a matplotlib.
-
-    Rejilla horizontal tenue, sin marcos superiores ni derechos, títulos
-    alineados a la izquierda y tipografía sobria. Los números de los ejes,
-    con coma decimal, como el texto de la memoria (decidido por el autor el
-    19/10/2026); los rótulos escritos a mano, con `format_number()`. Se llama
-    una vez al inicio de cada notebook.
-    """
+    """Aplica el estilo del proyecto a matplotlib."""
     plt.rcParams.update(
         {
             "figure.dpi": 110,
@@ -172,18 +119,7 @@ def set_style() -> None:
 
 
 def save_fig(fig, name: str):
-    """Guarda una figura en `artifacts/figures/` para reutilizarla en la memoria.
-
-    La carpeta está excluida de git: las figuras se regeneran ejecutando el
-    notebook, no se versionan.
-
-    Args:
-        fig: figura de matplotlib.
-        name: nombre del fichero, sin extensión.
-
-    Returns:
-        Ruta del PNG generado.
-    """
+    """Guarda una figura en `artifacts/figures/` para reutilizarla en la memoria."""
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     path = FIGURES_DIR / f"{name}.png"
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
@@ -191,16 +127,7 @@ def save_fig(fig, name: str):
 
 
 def shade_failures(ax, windows, label: bool = False, alpha: float = 0.13) -> None:
-    """Sombrea las ventanas de fallo sobre un eje temporal.
-
-    Args:
-        ax: eje de matplotlib con el tiempo en las abscisas.
-        windows: iterable de tuplas cuyos dos primeros campos son (inicio,
-            fin); sirve tanto para `FAILURE_WINDOWS` como para
-            `EXPERT_FAILURE_WINDOWS`.
-        label: si True, añade una entrada a la leyenda.
-        alpha: opacidad del sombreado.
-    """
+    """Sombrea las ventanas de fallo sobre un eje temporal."""
     for i, (start, end, *_) in enumerate(windows):
         ax.axvspan(
             pd.Timestamp(start),
@@ -213,20 +140,7 @@ def shade_failures(ax, windows, label: bool = False, alpha: float = 0.13) -> Non
 
 
 def plot_signed_heatmap(ax, data: pd.DataFrame, fmt: str = "{:+.2f}", limit=None):
-    """Mapa de calor de valores con signo, centrado en cero y anotado.
-
-    Rojo empuja hacia la avería y azul la frena. Se usa para las
-    contribuciones SHAP medias por grupo de variables (`05_shap.ipynb`).
-
-    Args:
-        ax: eje de matplotlib.
-        data: filas = casos, columnas = grupos.
-        fmt: formato de las anotaciones.
-        limit: extremo simétrico de la escala; por defecto, el máximo absoluto.
-
-    Returns:
-        La imagen de `imshow`, por si se quiere añadir una barra de color.
-    """
+    """Mapa de calor de valores con signo, centrado en cero y anotado."""
     valores = data.to_numpy(dtype=float)
     limite = limit if limit is not None else np.nanmax(np.abs(valores))
     im = ax.imshow(valores, cmap="RdBu_r", vmin=-limite, vmax=limite, aspect="auto")
@@ -245,25 +159,14 @@ def plot_signed_heatmap(ax, data: pd.DataFrame, fmt: str = "{:+.2f}", limit=None
 
 
 def plot_apu_schematic(figsize=(13.5, 3.6)):
-    """Dibuja el circuito de aire de la APU y sitúa cada sensor en él.
-
-    El diagrama recorre la unidad de producción de aire en el orden en que
-    circula el aire y coloca bajo cada etapa las señales que se miden allí.
-    Sirve de mapa para leer el resto del análisis: cuando una figura muestra
-    una anomalía en H1, se sabe que el problema está en la descarga del
-    separador ciclónico y no en los depósitos.
-
-    Returns:
-        La figura de matplotlib generada.
-    """
+    """Dibuja el circuito de aire de la APU y sitúa cada sensor en él."""
     n = len(SUBSYSTEM_ORDER)
     box_w, box_h, gap = 1.36, 0.52, 0.28
     total = n * box_w + (n - 1) * gap
     x0 = (10 - total) / 2
     y_box = 2.05
 
-    # Altura útil: la etapa con más sensores marca el borde inferior, para que
-    # el diagrama no arrastre espacio vacío.
+    # Altura útil: 
     max_signals = max(
         sum(1 for i in SIGNAL_INFO.values() if i["subsistema"] == s)
         for s in SUBSYSTEM_ORDER
@@ -301,8 +204,7 @@ def plot_apu_schematic(figsize=(13.5, 3.6)):
             color=PALETTE["ink"],
         )
 
-        # Flecha hacia la siguiente etapa: el aire circula de izquierda a
-        # derecha, del motor a los depósitos.
+        # Flecha hacia la siguiente etapa: 
         if i < n - 1:
             ax.annotate(
                 "",
