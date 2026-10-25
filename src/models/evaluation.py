@@ -1,23 +1,12 @@
-"""Evaluación por episodio, según el protocolo que fijó la operadora del metro.
+"""
+Evaluación por episodio, según el protocolo que fijó la operadora del metro.
 
-Metro do Porto estableció que una avería debe detectarse **al menos dos horas
-antes de que el tren quede fuera de servicio**, y propuso evaluar a nivel de
-intervalo (Veloso et al., *Scientific Data* 9:764, 2022):
+Metro do Porto estableció que una avería debe detectarse al menos dos horas antes de que el tren quede fuera de servicio.
 
-    TP  el intervalo predicho se solapa con un intervalo de fallo observado
-    FP  el intervalo predicho no se solapa con ninguno
-    FN  hay un fallo observado que ningún intervalo predicho cubre
-
-Por qué esto sustituye a las métricas por muestra como criterio principal:
-con unos 246.000 minutos y solo cuatro episodios, una métrica por muestra mide
-sobre todo si el modelo reconoce que un minuto pertenece a un bloque
-homogéneo largo. Como ese bloque dura horas, el AUC se satura por encima de
-0,98 con casi cualquier variable —lo comprobamos en `02_features.ipynb`— y
-deja de distinguir entre un modelo bueno y uno excelente.
-
-La pregunta de mantenimiento es otra: ¿se detectó el episodio?, ¿cuántas
-falsas alarmas genera al mes?, ¿con cuánto margen avisó? Eso es lo que
-miden estas funciones.
+La pregunta de mantenimiento es otra: 
+- ¿se detectó el episodio?
+- ¿cuántas falsas alarmas genera al mes?
+- ¿con cuánto margen avisó? 
 """
 
 from __future__ import annotations
@@ -37,23 +26,8 @@ from src.config import (
 def mask_to_episodes(timestamps, mask,
                      merge_gap_minutes: int = ALARM_MERGE_GAP_MINUTES,
                      min_duration_minutes: int = ALARM_MIN_DURATION_MINUTES) -> list:
-    """Convierte una serie de predicciones binarias en episodios de alarma.
-
-    Un modelo rara vez emite un bloque limpio: alterna positivos y negativos
-    en el borde del episodio. Sin agrupar, cada parpadeo contaría como una
-    falsa alarma distinta y la precisión saldría artificialmente baja.
-
-    Los dos parámetros definen la **política de alarma**, no el modelo, y
-    deben declararse al presentar resultados:
-
-    - `merge_gap_minutes`: huecos más cortos que esto no rompen el episodio.
-    - `min_duration_minutes`: episodios más cortos se descartan por ruido.
-
-    Por defecto, la política común del proyecto (`ALARM_MERGE_GAP_MINUTES`,
-    `ALARM_MIN_DURATION_MINUTES` en `src/config.py`). Hasta el 24/09/2026
-    los valores por defecto eran 30 y 5, distintos de la política declarada;
-    no afectó a ningún resultado porque todas las llamadas los pasaban
-    explícitamente.
+    """
+    Convierte una serie de predicciones binarias en episodios de alarma.
 
     Args:
         timestamps: marcas temporales, ordenadas.
@@ -87,12 +61,8 @@ def mask_to_episodes(timestamps, mask,
 
 
 def evaluate_episodes(predicted: list, observed=None) -> dict:
-    """Aplica el protocolo de la operadora sobre listas de intervalos.
-
-    Un fallo observado cuenta como detectado si **algún** intervalo predicho
-    se solapa con él. Varios intervalos predichos sobre el mismo fallo no
-    cuentan como aciertos adicionales: lo que importa es si se detectó el
-    episodio, no cuántas veces.
+    """
+    Aplica el protocolo de la operadora sobre listas de intervalos.
 
     Args:
         predicted: lista de tuplas (inicio, fin) predichas.
@@ -132,17 +102,9 @@ def evaluate_episodes(predicted: list, observed=None) -> dict:
 
 def detection_lead_time(predicted: list, observed=None,
                         maintenance=None) -> pd.DataFrame:
-    """Margen de aviso de cada incidencia respecto a la intervención.
-
-    Es la métrica que de verdad decide si el sistema sirve: la operadora no
-    necesita saber que hubo una fuga, necesita tiempo para retirar el tren
-    antes de que deje de ser operativo.
-
-    Se mide contra la **intervención de mantenimiento**, no contra el inicio
-    de la ventana de avería. El inicio de la ventana es cuando el fallo se
-    manifiesta; la intervención es cuando el tren sale de servicio, que es la
-    referencia que fijó la empresa.
-
+    """
+    Margen de aviso de cada incidencia respecto a la intervención.
+    
     Args:
         predicted: lista de tuplas (inicio, fin) predichas.
         observed: ventanas de fallo reales, tuplas (inicio, fin, ...). Por
@@ -159,10 +121,6 @@ def detection_lead_time(predicted: list, observed=None,
         ValueError: si se pasan ventanas sin sus intervenciones, o si no hay
             una intervención por ventana.
     """
-    # Cada ventana se empareja con su intervención por posición. Antes del
-    # 24/09/2026, pasar otras ventanas (p. ej. las del experto) sin sus
-    # intervenciones emparejaba en silencio las cuatro primeras con las
-    # fechas de UCI y daba márgenes falsos. Ahora es un error explícito.
     if observed is None:
         observed = FAILURE_WINDOWS
         if maintenance is None:
@@ -185,8 +143,7 @@ def detection_lead_time(predicted: list, observed=None,
         fin = pd.Timestamp(fin)
         intervencion = pd.Timestamp(intervencion)
 
-        # Primera alarma que se solapa con la ventana; puede haber empezado
-        # antes que ella. Una alarma que acaba antes de la ventana no cuenta.
+        # Primera alarma que se solapa con la ventana.
         candidatas = [p for p in predicted if p[0] <= fin and p[1] >= inicio]
         deteccion = min((p[0] for p in candidatas), default=None)
 
@@ -214,7 +171,8 @@ def detection_lead_time(predicted: list, observed=None,
 
 def false_alarm_rate(predicted: list, observed=None,
                      start=None, end=None) -> dict:
-    """Falsas alarmas por mes, que es como lo vive el equipo de mantenimiento.
+    """
+    Falsas alarmas por mes, que es como lo vive el equipo de mantenimiento.
 
     Una precisión del 90 % no dice nada a un jefe de mantenimiento; «una
     falsa alarma cada tres semanas» sí. Si las alarmas falsas son frecuentes,
@@ -259,7 +217,8 @@ def false_alarm_rate(predicted: list, observed=None,
 
 def report(predicted: list, observed=None, maintenance=None,
            start=None, end=None, titulo: str = "") -> dict:
-    """Informe completo: detección, margen y falsas alarmas, ya impreso.
+    """
+    Informe completo: detección, margen y falsas alarmas, ya impreso.
 
     Args:
         predicted: lista de tuplas (inicio, fin) predichas.

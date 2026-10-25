@@ -1,26 +1,12 @@
-"""Modelo supervisado binario: avería / operación normal.
+"""
+Modelo supervisado binario: avería / normal
 
-Diseño fijado ANTES de mirar el conjunto de evaluación (ver CLAUDE.md y
-`notebooks/01_eda.ipynb`, parte 3):
-
-- **Etiqueta de entrenamiento:** la del informe del experto (DSAA 2021), con
-  10 episodios en el periodo de entrenamiento frente a los 2 de UCI.
-- **Entrenamiento: abril-mayo.** Es lo que cubre el informe del experto antes
-  del corte. Febrero y marzo quedan fuera: sin informe, sus días sospechosos
-  entrarían como "normales" sin serlo.
-- **Evaluación: junio-julio**, con partición temporal estricta
-  (`SUPERVISED_SPLIT_DATE`). Nunca aleatoria.
-- **Zonas grises** (`UNLABELED_ANOMALIES`): fuera del entrenamiento; en la
-  evaluación, sus alarmas se cuentan aparte.
-- **Umbral de decisión** elegido por validación cruzada por bloques
-  temporales dentro del entrenamiento, maximizando el F1 por episodio. El
-  0,5 por defecto no tiene ningún significado con un 6 % de positivos.
-- **Modelo elegido** por su F1 en esa validación, no en la evaluación. En la
-  evaluación se reportan los tres.
-
-La métrica principal es la evaluación por episodio de
-`src/models/evaluation.py`. Las métricas por muestra se calculan, pero son
-secundarias: están saturadas (ver `02_features.ipynb`).
+- Etiqueta de entrenamiento: la del informe del experto (DSAA 2021), con 10 episodios.
+- Entrenamiento: abril-mayo.
+- Evaluación: junio-julio.
+- Zonas grises fuera del entrenamiento; en la evaluación, sus alarmas se cuentan aparte.
+- Umbral de decisión elegido por validación cruzada por bloques temporales dentro del entrenamiento.
+- Modelo elegido por su F1 en esa validación.
 """
 
 from __future__ import annotations
@@ -52,21 +38,16 @@ from src.models import registry
 from src.models.evaluation import evaluate_episodes, mask_to_episodes
 
 # Etiqueta de UCI, guardada junto a la del experto para evaluar contra ambas.
-# Empieza por "failure", así que `feature_columns()` nunca la usará como
-# variable de entrada.
 UCI_COL = "failure_uci"
 
-# Umbral de `DV_pressure` (bar, mediana con el compresor en carga) que separa
-# la firma A de la B (`notebooks/01_eda.ipynb`, sección 9).
+# Umbral de `DV_pressure` que separa la firma A de la B.
 SIGNATURE_DV_PRESSURE = 0.5
 
 # Rejilla de umbrales de probabilidad para la validación cruzada.
 THRESHOLD_GRID = np.round(np.arange(0.05, 0.96, 0.05), 2)
 
 
-# ---------------------------------------------------------------------------
-# Datos
-# ---------------------------------------------------------------------------
+# DATOS
 def in_windows(timestamps: pd.Series, windows) -> np.ndarray:
     """Marca los instantes que caen dentro de alguna ventana (inicio, fin, ...)."""
     ts = pd.Series(pd.DatetimeIndex(timestamps))
@@ -77,11 +58,8 @@ def in_windows(timestamps: pd.Series, windows) -> np.ndarray:
 
 
 def build_dataset() -> pd.DataFrame:
-    """Tabla de variables a un minuto con las dos etiquetas.
-
-    `failure` es la etiqueta del experto (21 ventanas); `failure_uci`, la de
-    UCI (4 averías). Las variables se construyen igual que en
-    `02_features.ipynb`, con `build_feature_table()`.
+    """
+    Tabla de variables a un minuto con las dos etiquetas.
 
     Returns:
         Tabla de variables con `failure` y `failure_uci`.
@@ -97,10 +75,8 @@ def model_features(tabla: pd.DataFrame, exclude=()) -> list:
 
 
 def temporal_split(tabla: pd.DataFrame):
-    """Partición temporal: abril-mayo para entrenar, junio-julio para evaluar.
-
-    Las zonas grises se quitan del entrenamiento, pero se conservan en la
-    evaluación para contar sus alarmas aparte.
+    """
+    Partición temporal: abril-mayo para entrenar, junio-julio para evaluar.
 
     Returns:
         (entrenamiento, evaluación), cada uno con el índice reiniciado.
@@ -135,18 +111,11 @@ def uci_episodes(start=None, end=None) -> list:
 
 
 def episode_signature(tabla: pd.DataFrame, episodes: list) -> list:
-    """Firma A o B de cada episodio, con la regla del EDA (`01_eda.ipynb`, sección 9).
+    """
+    Firma A o B de cada episodio.
 
-    A: `DV_pressure` alta con el compresor en carga (compatible con aire
-    escapando por la descarga de las torres). B: `DV_pressure` normal
-    (compatible con una pérdida aguas abajo). La lectura física es una
-    hipótesis: ninguna fuente da el componente de cada avería.
-
-    Un episodio sin minutos en carga dentro de la tabla se marca como
-    "sin datos" y no como B. Antes caía en B por defecto (`NaN > 0,5` es
-    falso), y eso habría ocultado justo el tipo de error que corrigió
-    `MAX_MIN_PERIODS`: un episodio borrado de la tabla habría seguido
-    contando en el recall de la firma B como si se hubiera evaluado.
+    A: `DV_pressure` alta con el compresor en carga. 
+    B: `DV_pressure` normal.
     """
     firmas = []
     for a, b in episodes:
@@ -160,17 +129,12 @@ def episode_signature(tabla: pd.DataFrame, episodes: list) -> list:
     return firmas
 
 
-# ---------------------------------------------------------------------------
-# Modelos
-# ---------------------------------------------------------------------------
+# MODELOS
 def make_models(pos_weight: float) -> dict:
-    """Los tres algoritmos a comparar, con hiperparámetros fijos.
+    """
+    Los tres algoritmos a comparar, con hiperparámetros fijos.
 
-    No se hace búsqueda de hiperparámetros: con 10 episodios de
-    entrenamiento, ajustarlos sería ajustar a esos 10 episodios. Se eligen
-    valores conservadores y se regulariza en los tres. El desbalance (6 % de
-    positivos) se compensa con pesos de clase, no con remuestreo: el
-    remuestreo sintético inventaría minutos de avería que nunca existieron.
+    No se hace búsqueda de hiperparámetros: con 10 episodios de entrenamiento, ajustarlos sería ajustar a esos 10 episodios. 
 
     Args:
         pos_weight: cociente negativos/positivos del entrenamiento, para XGBoost.
@@ -178,7 +142,8 @@ def make_models(pos_weight: float) -> dict:
     Returns:
         Diccionario {nombre: estimador sin entrenar}.
     """
-    from xgboost import XGBClassifier  # import diferido: dependencia pesada
+    
+    from xgboost import XGBClassifier
 
     return {
         "Regresión logística": make_pipeline(
@@ -200,14 +165,8 @@ def make_models(pos_weight: float) -> dict:
 
 def temporal_blocks(timestamps: pd.Series, n_blocks: int = 4,
                     embargo_hours: int = 24) -> list:
-    """Particiones de validación cruzada por bloques temporales contiguos.
-
-    Cada bloque se valida con un modelo entrenado en los demás, dejando un
-    embargo a ambos lados: las variables usan ventanas de hasta 6 horas, y
-    sin ese margen el entrenamiento vería minutos pegados a los validados.
-
-    Con abril-mayo y cuatro bloques de unas dos semanas, cada bloque contiene
-    al menos un episodio del experto.
+    """
+    Particiones de validación cruzada por bloques temporales contiguos.
 
     Args:
         timestamps: marcas temporales del entrenamiento.
@@ -230,8 +189,7 @@ def temporal_blocks(timestamps: pd.Series, n_blocks: int = 4,
 
 
 def oof_probabilities(model, X: pd.DataFrame, y: pd.Series, folds: list) -> np.ndarray:
-    """Probabilidades fuera de muestra: cada minuto, predicho por un modelo
-    que no lo vio al entrenar."""
+    """Probabilidades fuera de muestra."""
     proba = np.full(len(X), np.nan)
     for entreno, val in folds:
         m = clone(model).fit(X.iloc[entreno], y.iloc[entreno])
@@ -265,9 +223,7 @@ def choose_threshold(curva: pd.DataFrame) -> float:
     return float(curva.loc[curva["f1"] == mejor, "umbral"].max())
 
 
-# ---------------------------------------------------------------------------
-# Evaluación
-# ---------------------------------------------------------------------------
+# EVALUACIÓN
 def _solapa(x, y) -> bool:
     return x[0] <= y[1] and y[0] <= x[1]
 
@@ -287,7 +243,8 @@ def classify_alarms(alarms: list, observed: list, gray=UNLABELED_ANOMALIES) -> d
 
 
 def evaluate_test(test: pd.DataFrame, proba, threshold: float) -> dict:
-    """Evaluación completa sobre junio-julio contra las dos etiquetas.
+    """
+    Evaluación completa sobre junio-julio contra las dos etiquetas.
 
     Returns:
         Diccionario con las métricas por episodio (experto y UCI), el recall
@@ -356,12 +313,8 @@ def summary_row(nombre: str, r: dict) -> dict:
 
 
 def run_comparison(tabla: pd.DataFrame, exclude=()) -> dict:
-    """Pipeline completo para los tres modelos: validación cruzada, umbral,
-    entrenamiento final y evaluación en junio-julio.
-
-    Se usa igual para el experimento principal, para las ablaciones
-    (`exclude`) y para comparar versiones de la tabla de variables, de modo
-    que ninguna comparación se haga con un procedimiento distinto.
+    """
+    Pipeline completo para los tres modelos: validación cruzada, umbral, entrenamiento final y evaluación en junio-julio.
 
     Args:
         tabla: tabla de `build_dataset()`.
@@ -418,29 +371,18 @@ def run_comparison(tabla: pd.DataFrame, exclude=()) -> dict:
 
 
 def evaluate_rules(test: pd.DataFrame) -> dict:
-    """Las dos reglas de la línea base, evaluadas igual que los modelos.
-
-    Se expresan como una "probabilidad" con umbral 0,5 para reutilizar
-    `evaluate_test`: `pct_carga_60min >= 50` equivale a `pct/100 >= 0,5`, y
-    `racha_carga >= 60` a `racha/120 >= 0,5`. Al ser monótonas, las métricas
-    por muestra también son las de la variable original.
-    """
+    """Las dos reglas de la línea base, evaluadas igual que los modelos."""
     return {
         "Regla pct_carga_60min >= 50": evaluate_test(test, test["pct_carga_60min"] / 100, 0.5),
         "Regla racha_carga >= 60": evaluate_test(test, test["racha_carga"] / 120, 0.5),
     }
 
 
-# ---------------------------------------------------------------------------
-# Serialización
-# ---------------------------------------------------------------------------
+# SERIALIZACIÓN
 def save_model(model, nombre: str, algoritmo: str, threshold: float,
                features: list, metricas: dict, version: str = "1.0"):
-    """Guarda el modelo con los metadatos de la tabla `Modelos` del esquema SQL.
-
-    Un modelo sin su umbral, su lista de variables, su corte temporal y su
-    etiqueta no es reproducible. Todo viaja en el mismo fichero, con el
-    formato común de `src/models/registry.py`.
+    """
+    Guarda el modelo con los metadatos de la tabla `Modelos` del esquema SQL.
 
     Returns:
         Ruta del `.joblib` generado.

@@ -1,15 +1,9 @@
-"""Registro de modelos: guardado y carga con los metadatos de la tabla `Modelos`.
+"""
+Registro de modelos: guardado y carga con los metadatos de la tabla `Modelos`.
 
-Un modelo sin su umbral, su lista de variables, su corte temporal y su
-etiqueta no es reproducible, y una predicción que no se puede reconstruir no
-sirve en mantenimiento. Por eso todo viaja en el mismo fichero `.joblib`,
-con los mismos campos que la tabla `Modelos` del esquema SQL
-(`sql/01_schema.sql`), de modo que dar de alta un modelo en la base de datos
-sea copiar su diccionario de metadatos.
+Todo viaja en el mismo fichero `.joblib`, con los mismos campos que la tabla `Modelos` del esquema SQL (`sql/01_schema.sql`), de modo que dar de alta un modelo en la base de datos sea copiar su diccionario de metadatos.
 
-Lo usan el modelo supervisado (`supervised.py`) y el detector de anomalías
-(`anomaly.py`), y lo usará la API para cargar cualquiera de los dos sin
-saber de qué tipo es.
+Lo usan el modelo supervisado (`supervised.py`) y el detector de anomalías (`anomaly.py`), y lo usará la API para cargar cualquiera de los dos.
 """
 
 from __future__ import annotations
@@ -33,7 +27,8 @@ def save_model(model, *, nombre: str, tipo_modelo: str, algoritmo: str,
                split_fecha_corte: str, etiqueta: str,
                periodo_entrenamiento: list, version: str = "1.0",
                extra: dict | None = None):
-    """Guarda un modelo con sus metadatos en `artifacts/models/`.
+    """
+    Guarda un modelo con sus metadatos en `artifacts/models/`.
 
     Args:
         model: estimador entrenado.
@@ -87,7 +82,8 @@ def save_model(model, *, nombre: str, tipo_modelo: str, algoritmo: str,
 
 
 def load_model(ruta) -> dict:
-    """Carga un modelo guardado con `save_model`.
+    """
+    Carga un modelo guardado con `save_model`.
 
     Returns:
         Diccionario con `modelo`, `umbral`, `variables` y `metadatos`.
