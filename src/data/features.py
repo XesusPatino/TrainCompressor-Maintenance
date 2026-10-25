@@ -10,7 +10,6 @@ import pandas as pd
 from src.config import (
     ANALOG_COLS,
     DIGITAL_COLS,
-    FAILURE_WINDOWS,
     SENSOR_COLS,
     TARGET_COL,
     TIMESTAMP_COL,
@@ -256,28 +255,6 @@ def add_baseline_deviation(data: pd.DataFrame,
     return data.drop(columns=["_dia"] + [f"{c}_ref" for c in columns])
 
 
-def label_prefailure(data: pd.DataFrame, horizon_hours: int = 24) -> pd.DataFrame:
-    """
-    Etiqueta también las horas previas a cada incidencia como positivas.
-
-    Args:
-        data: DataFrame con `timestamp`.
-        horizon_hours: horas previas a marcar como positivas.
-
-    Returns:
-        Copia con la columna `failure_pre`.
-    """
-    data = data.copy()
-    data["failure_pre"] = 0
-
-    for inicio, fin, _ in FAILURE_WINDOWS:
-        desde = pd.Timestamp(inicio) - pd.Timedelta(hours=horizon_hours)
-        mascara = (data[TIMESTAMP_COL] >= desde) & (data[TIMESTAMP_COL] <= fin)
-        data.loc[mascara, "failure_pre"] = 1
-
-    return data
-
-
 def build_feature_table(data: pd.DataFrame,
                         windows=DEFAULT_WINDOWS,
                         dropna: bool = True) -> pd.DataFrame:
@@ -324,7 +301,6 @@ def feature_columns(data: pd.DataFrame) -> list:
     excluidas = {
         TIMESTAMP_COL,
         TARGET_COL,
-        "failure_pre",
         "failure_type",
         "segment_id",
         "n_muestras",
