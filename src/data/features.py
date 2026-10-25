@@ -1,22 +1,5 @@
-"""Construcción de variables derivadas a partir de la telemetría cruda.
-
-El EDA (`notebooks/01_eda.ipynb`) estableció que la fuga de aire no se
-manifiesta como un valor anómalo en un sensor, sino como un cambio en la
-dinámica de la máquina: el compresor deja de alternar carga y vacío y se
-queda comprimiendo de forma continua. Este módulo traduce esa observación
-física a variables que un modelo pueda aprender.
-
-Dos reglas gobiernan todo el módulo:
-
-1. **Nada mira al futuro.** Todas las ventanas móviles son hacia atrás. Una
-   ventana centrada usaría datos posteriores al instante que se quiere
-   clasificar, que es fuga de información disfrazada de estadístico.
-
-2. **Nada cruza un hueco.** El registro tiene 331 interrupciones, la mayor de
-   48 horas. Cada ventana se calcula dentro de su tramo continuo, porque
-   promediar a través de un corte de dos días mezcla instantes sin relación
-   física alguna. Los tramos congelados del registro, en los que llega
-   siempre la misma lectura, cuentan como huecos: no son datos.
+"""
+Construcción de variables derivadas.
 """
 
 from __future__ import annotations
@@ -34,57 +17,24 @@ from src.config import (
 )
 from src.data.loader import mask_digital_dropouts, mask_frozen_stretches
 
-# Ventanas móviles, en minutos. Cubren tres escalas: la reacción inmediata
-# (15 min), el ciclo de trabajo típico (1 h) y el comportamiento sostenido
-# que delata una fuga instalada (6 h).
+# Ventanas móviles, en minutos. Cubren tres escalas: la reacción inmediata (15 min), el ciclo de trabajo (1 h) y el comportamiento sostenido (6 h).
 DEFAULT_WINDOWS = (15, 60, 360)
 
-# Un minuto contiene seis muestras a 0,1 Hz. Se exige al menos la mitad para
-# dar el minuto por válido: por debajo de eso, el porcentaje de tiempo en
-# carga se calcularía sobre dos lecturas y no significaría nada.
+# Un minuto contiene seis muestras a 0,1 Hz. Se exige al menos la mitad para dar el minuto por válido.
 MIN_SAMPLES_PER_MINUTE = 3
 
-# Separación a partir de la cual se abre un tramo nuevo sobre la rejilla de
-# minutos. Dos minutos de silencio ya rompen la continuidad del ciclo.
+# Separación a partir de la cual se abre un tramo nuevo sobre la rejilla de minutos. 
 SEGMENT_GAP_SECONDS = 120
 
-# Historia mínima, en minutos, que se exige a cualquier ventana móvil antes de
-# darle valor. Sin este tope, la ventana de 6 h exigía 60 minutos, y un tramo
-# más corto quedaba entero sin esa variable y `dropna()` lo borraba de la
-# tabla. Así desaparecía la avería del 17 de julio (episodio 16 del experto):
-# el tren arranca tras 3 h parado ya averiado, y el tramo dura 48 minutos
-# (`notebooks/03_modelo_supervisado.ipynb`, análisis de errores).
-# 15 minutos bastan para que termine la recarga normal de un arranque, que
-# dura 4 minutos de mediana y 10 en el percentil 90. `None` restaura el
-# comportamiento anterior, solo para reproducir la comparación.
+# Historia mínima, en minutos, que se exige a cualquier ventana móvil antes de darle valor. 
 MAX_MIN_PERIODS = 15
 
 
 def aggregate_to_minute(data: pd.DataFrame,
                         min_samples: int = MIN_SAMPLES_PER_MINUTE) -> pd.DataFrame:
-    """Agrega la telemetría de 10 s a una rejilla de un minuto.
-
-    Las señales analógicas se promedian y las digitales también: la media de
-    una señal binaria es la fracción del minuto que estuvo activa, que es
-    justo lo que interesa para medir el ciclo de trabajo.
-
-    Los minutos sin cobertura suficiente se descartan en lugar de imputarse.
-    Rellenar un hueco de horas con valores interpolados fabricaría datos que
-    nunca existieron, y el modelo aprendería de ellos.
-
-    Antes de promediar se quitan los tramos congelados del registro
-    (`mask_frozen_stretches`): unas 170 horas en las que llega una y otra vez
-    la misma lectura. Sus minutos se quedan sin lecturas válidas y se
-    descartan, así que cada tramo queda como un hueco y `add_segments()` abre
-    un tramo continuo nuevo al salir de él.
-
-    Después se anulan las caídas del bloque digital (`mask_digital_dropouts`).
-    En MetroPT-3 están todas dentro de los tramos congelados, así que ya no
-    anula nada; se conserva como salvaguarda. Cuando se añadió, antes de
-    descubrir los tramos congelados, 80 minutos con caídas salían «en vacío»
-    en mitad de periodos de carga continua y partían rachas largas: la regla
-    `racha_carga >= 60` daba 32 alarmas en abril-julio donde había 13.
-
+    """
+    Agrega la telemetría de 10 s a una rejilla de un minuto.
+    
     Args:
         data: telemetría cruda, con `timestamp` y las 15 señales.
         min_samples: muestras mínimas para dar el minuto por válido.
@@ -93,8 +43,7 @@ def aggregate_to_minute(data: pd.DataFrame,
         DataFrame en rejilla de minuto con las señales agregadas,
         `n_muestras` y, si venía etiquetado, `failure`.
     """
-    # Lo que no son datos se anula antes de promediar: los tramos congelados
-    # enteros y, por si acaso, las lecturas con las ocho digitales a cero.
+    # Lo que no son datos se anula antes de promediar.
     frame = mask_digital_dropouts(mask_frozen_stretches(data)).set_index(TIMESTAMP_COL)
 
     agregado = frame[SENSOR_COLS].resample("1min").mean()
@@ -105,8 +54,7 @@ def aggregate_to_minute(data: pd.DataFrame,
         # El minuto se marca como fallo si cualquier muestra lo estaba.
         agregado[TARGET_COL] = frame[TARGET_COL].resample("1min").max()
 
-    # El umbral de cobertura se exige a analógicas y digitales por separado:
-    # un minuto con las digitales caídas no permite saber si hubo carga.
+    # El umbral de cobertura se exige a analógicas y digitales por separado..
     agregado = agregado[
         (agregado["n_muestras"] >= min_samples) & (digitales_validas >= min_samples)
     ].copy()
@@ -119,7 +67,8 @@ def aggregate_to_minute(data: pd.DataFrame,
 
 def add_segments(data: pd.DataFrame,
                  gap_seconds: int = SEGMENT_GAP_SECONDS) -> pd.DataFrame:
-    """Numera los tramos de registro continuo sobre la rejilla de minutos.
+    """
+    Numera los tramos de registro continuo sobre la rejilla de minutos.
 
     Args:
         data: DataFrame agregado, ordenado por `timestamp`.
@@ -137,12 +86,8 @@ def add_segments(data: pd.DataFrame,
 
 
 def _rolling(data: pd.DataFrame, column: str, window: int, func: str) -> pd.Series:
-    """Aplica una ventana móvil hacia atrás dentro de cada tramo continuo.
-
-    `min_periods` se fija en una fracción de la ventana para no descartar el
-    principio de cada tramo: un valor calculado sobre menos historia es menos
-    fiable, pero sigue siendo cierto — es toda la historia que existe en ese
-    tramo. La columna `minutos_en_segmento` deja constancia de ello.
+    """
+    Aplica una ventana móvil hacia atrás dentro de cada tramo continuo.
 
     Args:
         data: DataFrame con `segment_id`.
@@ -166,23 +111,8 @@ def _rolling(data: pd.DataFrame, column: str, window: int, func: str) -> pd.Seri
 
 def add_cycle_features(data: pd.DataFrame,
                        windows=DEFAULT_WINDOWS) -> pd.DataFrame:
-    """Variables del ciclo de trabajo del compresor.
-
-    Es la familia más importante del proyecto. Traduce la firma física
-    identificada en el EDA: durante una fuga el compresor no alcanza la
-    presión de corte, así que nunca vuelve a vacío.
-
-    Por cada ventana se calculan cuatro indicadores:
-
-    - `pct_carga`: porcentaje de tiempo comprimiendo. Ronda el 14 % en
-      operación normal y supera el 97 % durante las incidencias.
-    - `arranques`: número de entradas en carga. Cuidado con su lectura,
-      porque **baja** durante la avería: el compresor no arranca más, deja
-      de parar.
-    - `racha_max`: minutos consecutivos en carga más largos de la ventana.
-      En operación normal el compresor no aguanta más de unos minutos
-      seguidos; durante una fuga encadena horas.
-    - `duracion_media_ciclo`: minutos en carga por arranque.
+    """
+    Variables del ciclo de trabajo del compresor.
 
     Args:
         data: DataFrame en rejilla de minuto con `segment_id`.
@@ -193,16 +123,14 @@ def add_cycle_features(data: pd.DataFrame,
     """
     data = data.copy()
 
-    # El minuto cuenta como "en carga" si la válvula de salida estuvo abierta
-    # más de la mitad del tiempo.
+    # El minuto cuenta como "en carga" si la válvula de salida estuvo abierta más de la mitad del tiempo.
     data["en_carga"] = (data["DV_eletric"] > 0.5).astype(int)
 
     # Flanco de entrada en carga, sin cruzar tramos.
     previo = data.groupby("segment_id")["en_carga"].shift()
     data["inicio_ciclo"] = ((data["en_carga"] == 1) & (previo == 0)).astype(int)
 
-    # Racha: minutos consecutivos en el estado actual. Se corta tanto al
-    # cambiar de estado como al cambiar de tramo.
+    # Racha: minutos consecutivos en el estado actual.
     cambio = (
         (data["en_carga"] != data["en_carga"].shift())
         | (data["segment_id"] != data["segment_id"].shift())
@@ -219,10 +147,7 @@ def add_cycle_features(data: pd.DataFrame,
         data[f"arranques_{window}min"] = arranques
         data[f"racha_max_{window}min"] = _rolling(data, "racha_carga", window, "max")
 
-        # Minutos en carga por arranque. Sin arranques en la ventana el
-        # cociente no está definido: si además hubo carga todo el rato, el
-        # ciclo dura al menos la ventana entera, que es justo el caso de
-        # fuga; si no hubo carga, dura cero.
+        # Minutos en carga por arranque. 
         minutos_carga = pct * window / 100
         data[f"duracion_media_ciclo_{window}min"] = np.where(
             arranques > 0,
@@ -235,12 +160,8 @@ def add_cycle_features(data: pd.DataFrame,
 
 def add_pressure_dynamics(data: pd.DataFrame,
                           windows=(15, 60)) -> pd.DataFrame:
-    """Variables de dinámica de presión.
-
-    Una fuga se delata en la velocidad a la que se pierde la presión recién
-    generada, más que en el valor absoluto de un manómetro. Se miden la
-    caída más brusca de la ventana y la variabilidad de la presión en el
-    compresor.
+    """
+    Variables de dinámica de presión.
 
     Args:
         data: DataFrame en rejilla de minuto con `segment_id`.
@@ -269,15 +190,9 @@ def add_pressure_dynamics(data: pd.DataFrame,
 
 
 def add_window_means(data: pd.DataFrame, columns, window: int = 60) -> pd.DataFrame:
-    """Media móvil de cada señal sobre la ventana, hacia atrás y por tramo.
-
-    Describe el nivel de una señal en el último periodo en lugar de en el
-    instante. Lo necesita el detector de anomalías (`src/models/anomaly.py`):
-    las señales instantáneas son multimodales —compresor parado, en vacío o
-    en carga—, y un detector entrenado con ellas confunde el estado
-    minoritario (la carga) con una anomalía. La media de la última hora
-    mezcla los tres estados como lo hace la operación normal.
-
+    """
+    Media móvil de cada señal sobre la ventana, hacia atrás y por tramo.
+    
     Args:
         data: DataFrame en rejilla de minuto con `segment_id`.
         columns: señales a promediar.
@@ -293,13 +208,8 @@ def add_window_means(data: pd.DataFrame, columns, window: int = 60) -> pd.DataFr
 
 
 def add_physical_relations(data: pd.DataFrame) -> pd.DataFrame:
-    """Diferencias entre sensores que miden puntos relacionados del circuito.
-
-    `TP3` y `Reservoirs` están solapadas (r = 1,00) porque miden puntos
-    contiguos. La información diagnóstica no está en ninguna de las dos por
-    separado, sino en que **dejen de coincidir**: eso indicaría una
-    obstrucción entre los depósitos y el panel neumático. Por eso se
-    conservan ambas y se añade su diferencia.
+    """
+    Diferencias entre sensores que miden puntos relacionados del circuito.
 
     Args:
         data: DataFrame en rejilla de minuto.
@@ -316,21 +226,8 @@ def add_physical_relations(data: pd.DataFrame) -> pd.DataFrame:
 def add_baseline_deviation(data: pd.DataFrame,
                            columns=None,
                            days: int = 7) -> pd.DataFrame:
-    """Desviación de cada señal respecto a su normalidad reciente.
-
-    Resuelve el problema identificado en el EDA: `Oil_temperature` alcanza un
-    AUC de 0,98 en buena parte de forma espuria, porque las cuatro
-    incidencias caen entre abril y julio, cuando el aceite trabaja más
-    caliente por la temperatura ambiente. Restar la mediana de los días
-    anteriores elimina la deriva estacional y deja solo la subida atribuible
-    al sobretrabajo del compresor.
-
-    Es preferible a descartar la variable: la temperatura del aceite sí es
-    informativa, lo que sobra es su tendencia de fondo.
-
-    La referencia se construye con las medianas de los días **previos**
-    (`shift(1)`), nunca con la del día en curso, que contendría la propia
-    avería.
+    """
+    Desviación de cada señal respecto a su normalidad reciente.
 
     Args:
         data: DataFrame en rejilla de minuto.
@@ -360,15 +257,8 @@ def add_baseline_deviation(data: pd.DataFrame,
 
 
 def label_prefailure(data: pd.DataFrame, horizon_hours: int = 24) -> pd.DataFrame:
-    """Etiqueta también las horas previas a cada incidencia como positivas.
-
-    Variante para el planteamiento anticipativo: en lugar de detectar la
-    fuga en curso, se pide al modelo reconocer el periodo que la precede.
-
-    Conviene manejarla con prudencia. Con solo cuatro incidencias, el valor
-    de `horizon_hours` es en buena medida arbitrario y las métricas cambian
-    mucho al moverlo, así que cualquier resultado obtenido con esta etiqueta
-    debe presentarse indicando el horizonte usado.
+    """
+    Etiqueta también las horas previas a cada incidencia como positivas.
 
     Args:
         data: DataFrame con `timestamp`.
@@ -391,7 +281,8 @@ def label_prefailure(data: pd.DataFrame, horizon_hours: int = 24) -> pd.DataFram
 def build_feature_table(data: pd.DataFrame,
                         windows=DEFAULT_WINDOWS,
                         dropna: bool = True) -> pd.DataFrame:
-    """Encadena todas las familias de variables sobre la telemetría cruda.
+    """
+    Encadena todas las familias de variables sobre la telemetría cruda.
 
     Args:
         data: telemetría cruda ya etiquetada (`load_data` + `label_failures`).
@@ -417,7 +308,8 @@ def build_feature_table(data: pd.DataFrame,
 
 
 def feature_columns(data: pd.DataFrame) -> list:
-    """Devuelve las columnas utilizables como entrada del modelo.
+    """
+    Devuelve las columnas utilizables como entrada del modelo.
 
     Excluye la marca temporal, las etiquetas y las columnas auxiliares de
     control (identificador de tramo, cobertura), que describen el proceso de
@@ -437,15 +329,10 @@ def feature_columns(data: pd.DataFrame) -> list:
         "segment_id",
         "n_muestras",
         "minutos_en_segmento",
-        # Pasos intermedios del cálculo del ciclo: `en_carga` es DV_eletric
-        # binarizada y no aporta nada sobre ella, e `inicio_ciclo` solo tiene
-        # sentido acumulada en una ventana, no como valor instantáneo.
         "en_carga",
         "inicio_ciclo",
     }
-    # Cualquier columna de etiqueta (`failure`, `failure_uci`...) queda fuera
-    # por nombre: añadir una etiqueta nueva a la tabla no debe poder colarla
-    # como variable de entrada, que sería fuga de información directa.
+
     return [
         c for c in data.columns
         if c not in excluidas and not c.startswith("failure")
