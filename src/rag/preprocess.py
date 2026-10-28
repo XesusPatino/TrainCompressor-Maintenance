@@ -1,19 +1,13 @@
-"""Preprocesado del texto: expresiones regulares (UD1.2) y limpieza con spaCy (UD1.1).
+"""
+Preprocesado del texto: expresiones regulares (UD1.2) y limpieza con spaCy (UD1.1).
 
-Todo el texto pasa por aquí antes de convertirse en un vector: las fichas al
-indexarlas y la pregunta del operario al buscar. Los dos lados se limpian
-igual; si no, no se parecerían aunque dijeran lo mismo.
+Todo el texto pasa por aquí antes de convertirse en un vector: las fichas al indexarlas y la pregunta del operario al buscar. 
 
 Dos pasos:
 
-1. **Expresiones regulares.** Unifican las formas de escribir lo mismo: los
-   nombres de señal («DV pressure», «dv-pressure» → `dv_pressure`) y unas
-   pocas expresiones del oficio que la limpieza estropearía. La más clara:
-   «el compresor no para» significa que sigue trabajando, pero spaCy toma
-   «para» por la preposición y la quita como palabra vacía.
-2. **Limpieza con spaCy** (`es_core_news_md`): tokenización, sin palabras
-   vacías, puntuación, números ni símbolos sueltos, lematización, minúsculas
-   y sin tildes. Las tildes se quitan porque el operario puede no escribirlas.
+1. Expresiones regulares: Unifican las formas de escribir lo mismo: los nombres de señal («DV pressure», «dv-pressure» → `dv_pressure`) 
+2. Limpieza con spaCy: tokenización, sin palabras vacías, puntuación, números ni símbolos sueltos, lematización, minúsculas y sin tildes. 
+   Las tildes se quitan porque el operario puede no escribirlas.
 """
 
 from __future__ import annotations
@@ -29,22 +23,18 @@ from src.config import SIGNAL_INFO
 
 MODELO_SPACY = "es_core_news_md"
 
-# Expresiones que se sustituyen antes de limpiar (UD1.2). Pocas y justificadas:
-# cada una evita que la limpieza cambie el sentido o une dos formas de decir
-# lo mismo que aparecen en las fichas y en las preguntas.
+# Expresiones que se sustituyen antes de limpiar
 EXPRESIONES = {
     # Las comillas invertidas de Markdown (`LPS`) son formato, no texto.
     r"`": "",
-    # Fechas y horas (23/03/2022, 15:00): son números, pero spaCy no las
-    # reconoce como tales y quedarían como palabras.
+    # Fechas y horas (23/03/2022, 15:00): son números, pero spaCy no las reconoce así.
     r"\b\d{1,4}(?:[/:]\d{1,4})+\b": "",
     # «No para», «no deja de trabajar»: spaCy quitaría «para» y «no».
     r"\bno (para|paraba|paró|deja de (trabajar|comprimir|funcionar))\b": "carga continua",
     r"\bsin parar\b": "carga continua",
     # El presostato de baja es la señal LPS.
     r"\bpresostato de baja( presi[oó]n)?\b": "LPS",
-    # Las dos firmas de avería del proyecto: sin unirlas, la «A» se quitaría
-    # como preposición y «firma A» quedaría en «firma».
+    # Las dos firmas de avería del proyecto: sin unirlas, la «A» se quitaría como preposición y «firma A» quedaría en «firma».
     r"\bfirma ([AB])\b": r"firma_\1",
 }
 
@@ -85,8 +75,7 @@ def _lemas(doc) -> str:
     palabras = []
     for t in doc:
         if _es_util(t):
-            # Un verbo con pronombre pegado («repararlo») da el lema «reparar él»:
-            # se queda solo el verbo.
+            # Un verbo con pronombre pegado ("repararlo"), se queda solo el verbo.
             palabras.append((sin_tildes(t.lemma_.lower()).split() or [t.lower_])[0])
     return " ".join(palabras)
 
@@ -97,17 +86,12 @@ def limpiar(texto: str) -> str:
 
 
 def limpiar_lista(textos) -> list:
-    """`limpiar` para muchos textos a la vez (más rápido con `nlp.pipe`)."""
+    """`limpiar` para muchos textos a la vez."""
     return [_lemas(doc) for doc in nlp().pipe(normalizar(t) for t in textos)]
 
 
 def vector_spacy(texto: str) -> np.ndarray:
-    """Media de los vectores de palabra preentrenados de spaCy (UD2.1).
-
-    Solo cuentan las palabras útiles que tienen vector. Se usan las palabras
-    tal como están escritas, no los lemas sin tildes, porque es así como
-    están en la tabla de vectores del modelo.
-    """
+    """Media de los vectores de palabra preentrenados de spaCy (UD2.1)."""
     doc = nlp()(normalizar(texto))
     vectores = [t.vector for t in doc if _es_util(t) and t.has_vector]
     if not vectores:

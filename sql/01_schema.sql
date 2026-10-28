@@ -349,9 +349,7 @@ GO
    y se cargan aquí; F8, el glosario de señales, se genera desde
    src/config.py. El dataset solo documenta un tipo de avería, así que las
    fichas se apoyan además en manuales de mantenimiento de aire comprimido,
-   citados frase a frase (src/rag/plan_rag.md). `revisada` indica si el autor
-   ha dado el visto bueno técnico a la ficha: la respuesta del asistente lo
-   avisa mientras no. */
+   citados frase a frase (src/rag/plan_rag.md). */
 CREATE TABLE dbo.Base_Conocimiento_RAG
 (
     documento_id        INT             IDENTITY(1,1) NOT NULL,
@@ -359,7 +357,6 @@ CREATE TABLE dbo.Base_Conocimiento_RAG
     titulo              NVARCHAR(200)   NOT NULL,
     tipo                NVARCHAR(20)    NOT NULL,
     senales_relacionadas NVARCHAR(300)  NULL,       -- lista separada por comas
-    revisada            BIT             NOT NULL CONSTRAINT DF_Conocimiento_revisada DEFAULT 0,
     fecha_alta          DATETIME2(0)    NOT NULL CONSTRAINT DF_Conocimiento_fecha DEFAULT SYSUTCDATETIME(),
     activo              BIT             NOT NULL CONSTRAINT DF_Conocimiento_activo DEFAULT 1,
 
@@ -378,7 +375,7 @@ GO
    (docs/rag/fuentes.md) separados por comas: cada frase lleva al menos uno.
 
    No se guarda ningún índice de búsqueda. El de TF-IDF se reconstruye en
-   memoria desde estos fragmentos al arrancar el asistente (96 frases, menos
+   memoria desde estos fragmentos al arrancar el asistente (99 frases, menos
    de un segundo), así que no hace falta un almacén vectorial: el proyecto
    los descartó el 24/09/2026 por quedar fuera del temario. */
 CREATE TABLE dbo.Fragmentos_RAG

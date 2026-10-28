@@ -1,19 +1,16 @@
-"""Respuesta del asistente con plantilla fija (fase 7).
+"""
+Respuesta del asistente con plantilla fija (fase 7).
 
 Hay dos caminos, decididos con la evaluación de `notebooks/06_rag.ipynb`:
 
-- **Ante una alarma**, las fichas las elige el patrón de señales
-  (`alarm.patron()`), no un buscador: con alarmas, buscar por texto no
-  acertaba mejor que las propias señales. La respuesta se puede volver a pedir
-  mientras la alarma sigue activa, porque la firma B tarda en verse.
-- **Ante una pregunta escrita**, las busca TF-IDF. Enseña las tres fichas más
-  parecidas, cada una con su frase más parecida a la pregunta y las palabras
-  que comparten. Si la mejor no llega al umbral, responde «no lo sé».
+- Ante una alarma, las fichas las elige el patrón de señales (`alarm.patron()`), 
+  no un buscador: con alarmas, buscar por texto no acertaba mejor que las propias señales.
+- Ante una pregunta escrita, las busca TF-IDF. Enseña las tres fichas más parecidas, 
+  cada una con su frase más parecida a la pregunta y las palabras que comparten. 
+  Si la mejor no llega al umbral, responde "no lo sé".
 
-Cada frase de la respuesta es una frase de una ficha, con su fuente: el
-asistente no redacta nada, solo elige qué frases enseñar. La respuesta es un
-diccionario, que es lo que devolverá la API, y `como_texto()` lo convierte en
-lo que lee el operario.
+Cada frase de la respuesta es una frase de una ficha, con su fuente. El asistente no 
+redacta nada, solo elige qué frases enseñar. 
 """
 
 from __future__ import annotations
@@ -25,19 +22,14 @@ from src.rag.alarm import FICHAS_POR_PATRON, describir, estado_senales, patron
 from src.rag.knowledge import fuentes_del_catalogo
 from src.rag.preprocess import limpiar
 
-# Umbral de «no lo sé» de TF-IDF, elegido con las preguntas impares de
-# `docs/rag/evaluacion/preguntas_autor.md` (`notebooks/06_rag.ipynb`, 6.1).
-# Es orientativo, porque solo había 5 preguntas fuera de alcance, y hay que
-# volver a elegirlo si cambian las fichas.
+# Umbral de "no lo sé" de TF-IDF, elegido con las preguntas impares de
+# `docs/rag/evaluacion/preguntas_autor.md`:
 UMBRAL_NO_LO_SE = 0.36
 
-# Fichas que se enseñan ante una pregunta: en la evaluación, la correcta
-# estaba entre las tres primeras en el 92 % de las preguntas, y en el primer
-# puesto solo en el 60 %.
+# Fichas que se enseñan ante una pregunta: 
 FICHAS_POR_PREGUNTA = 3
 
-# Los manuales de aire comprimido (DOE y Compressed Air Challenge) describen
-# instalaciones industriales fijas, no trenes (`docs/rag/fuentes.md`).
+# Los manuales de aire comprimido (DOE y Compressed Air Challenge):
 AVISO_MANUALES = ("Las recomendaciones de los manuales DOE y CAC son de instalaciones "
                   "industriales de aire comprimido, no específicas de trenes.")
 
@@ -54,34 +46,16 @@ def _vinetas(fichas: dict, ids: list, seccion: str) -> list:
     return list(vinetas.values())
 
 
-def _avisos(fichas: dict, ids: list, fuentes: list) -> list:
+def _avisos(fuentes: list) -> list:
     avisos = []
     if any(f.startswith(("DOE-", "CAC-")) for f in fuentes):
         avisos.append(AVISO_MANUALES)
-    sin_revisar = [f for f in ids if fichas[f].get("revisada") != "sí"]
-    if sin_revisar:
-        avisos.append("Fichas pendientes de revisión técnica: " + ", ".join(sin_revisar) + ".")
     return avisos
 
 
 def responder_alarma(tabla, alarma, fichas: dict, motivos=None,
                      minutos: int = ALARM_MIN_DURATION_MINUTES) -> dict:
-    """Respuesta a una alarma, con lo que se ve en sus primeros minutos.
-
-    Args:
-        tabla: tabla de variables a un minuto (`supervised.build_dataset()`).
-        alarma: tupla (inicio, fin).
-        fichas: {id: ficha}, de `knowledge.cargar_fichas()`.
-        motivos: explicación SHAP de la alarma (`xai.explain.explain_alarm()`),
-            opcional.
-        minutos: minutos de alarma que se miran. Con los 15 por defecto, es la
-            respuesta al confirmarse la alarma; con más, la respuesta
-            actualizada mientras sigue activa.
-
-    Returns:
-        Diccionario con lo que se ve, los motivos, el patrón, las fichas
-        compatibles, qué comprobar, la gravedad, las fuentes y los avisos.
-    """
+    """Respuesta a una alarma, con lo que se ve en sus primeros minutos."""
     estado = estado_senales(tabla, alarma, minutos)
     patron_senales = patron(estado)
     ids = FICHAS_POR_PATRON[patron_senales]
@@ -100,27 +74,14 @@ def responder_alarma(tabla, alarma, fichas: dict, motivos=None,
         "comprobar": comprobar,
         "gravedad": gravedad,
         "fuentes": citadas,
-        "avisos": _avisos(fichas, ids, citadas),
+        "avisos": _avisos(citadas),
     }
 
 
 def responder_pregunta(pregunta: str, buscador, fichas: dict,
                        umbral: float = UMBRAL_NO_LO_SE,
                        k: int = FICHAS_POR_PREGUNTA) -> dict:
-    """Respuesta a una pregunta escrita, con el buscador TF-IDF ya ajustado.
-
-    Args:
-        pregunta: el texto del operario.
-        buscador: `retrieval.BuscadorTFIDF`, ajustado con los fragmentos.
-        fichas: {id: ficha}, de `knowledge.cargar_fichas()`.
-        umbral: por debajo, el asistente responde «no lo sé».
-        k: fichas que se enseñan como mucho.
-
-    Returns:
-        Diccionario con la mejor puntuación, si responde «no lo sé» y, si no,
-        las fichas compatibles: cada una con su frase más parecida a la
-        pregunta, sus fuentes y las palabras que comparte con la pregunta.
-    """
+    """Respuesta a una pregunta escrita, con el buscador TF-IDF ya ajustado."""
     similitudes = buscador.similitudes(pregunta)
     ranking = buscador.puntuar_fichas(pregunta)
     palabras = set(limpiar(pregunta).split())
@@ -146,13 +107,11 @@ def responder_pregunta(pregunta: str, buscador, fichas: dict,
             })
     citadas = sorted({f for c in respuesta["compatibles"] for f in c["fuentes"]})
     respuesta["fuentes"] = citadas
-    respuesta["avisos"] = _avisos(fichas, [c["ficha"] for c in respuesta["compatibles"]], citadas)
+    respuesta["avisos"] = _avisos(citadas)
     return respuesta
 
 
-# ---------------------------------------------------------------------------
-# Lo que ve el operario
-# ---------------------------------------------------------------------------
+# LO QUE VE EL OPERARIO
 def _num(valor: float, formato: str = ".2f") -> str:
     """Número con coma decimal: 0,36 y no 0.36."""
     return format(valor, formato).replace(".", ",")

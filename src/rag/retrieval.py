@@ -1,24 +1,16 @@
-"""Buscadores del asistente: dada una pregunta, qué fichas encajan mejor.
+"""
+Buscadores del asistente: dada una pregunta, qué fichas encajan mejor.
 
-Fase 6 (`src/rag/plan_rag.md`). Cuatro formas de convertir un texto en un
-vector, todas del temario de NLP del máster, con la misma forma de uso para
-poder compararlas en `notebooks/06_rag.ipynb`:
+Cuatro formas de convertir un texto en un vector, con la misma forma de uso para poder compararlas en `notebooks/06_rag.ipynb`:
 
-| Buscador                | Cómo representa el texto                              | Tema   |
-|-------------------------|-------------------------------------------------------|--------|
-| `BuscadorTFIDF`         | TF-IDF de los lemas                                   | UD1.3  |
-| `BuscadorWord2Vec`      | media de un Word2Vec entrenado con las fichas         | UD2.1  |
-| `BuscadorPreentrenado`  | media de los vectores de palabra de spaCy en español  | UD2.1  |
-| `BuscadorZeroShot`      | un Transformer decide de qué ficha habla la pregunta  | UD2.3  |
-
-Los tres primeros comparan la pregunta con cada fragmento por la similitud
-del coseno (UD1.4), y cada ficha recibe la puntuación de su fragmento más
-parecido. El zero-shot puntúa directamente las fichas.
-
-Uso común:
-
-    buscador = BuscadorTFIDF().ajustar(fragmentos)
-    buscador.puntuar_fichas("¿por qué el compresor no para?")  # Serie ficha → puntuación
+|-------------------------|-------------------------------------------------------|
+| Buscador                | Cómo representa el texto                              |
+|-------------------------|-------------------------------------------------------|
+| `BuscadorTFIDF`         | TF-IDF de los lemas                                   |
+| `BuscadorWord2Vec`      | Media de un Word2Vec entrenado con las fichas         |
+| `BuscadorPreentrenado`  | Media de los vectores de palabra de spaCy en español  |
+| `BuscadorZeroShot`      | Un Transformer decide de qué ficha habla la pregunta  |
+|-------------------------|-------------------------------------------------------|
 """
 
 from __future__ import annotations
@@ -47,7 +39,7 @@ def _por_ficha(similitudes, fichas) -> pd.Series:
 
 
 class BuscadorTFIDF:
-    """TF-IDF sobre los lemas (UD1.3) y similitud del coseno (UD1.4)."""
+    """TF-IDF sobre los lemas y similitud del coseno."""
 
     nombre = "TF-IDF"
 
@@ -69,12 +61,7 @@ class BuscadorTFIDF:
 
 
 def _hash_estable(texto: str) -> int:
-    """Hash que no cambia entre ejecuciones.
-
-    Word2Vec inicializa el vector de cada palabra a partir de un hash. El de
-    Python cambia en cada sesión, y con él los vectores; este no, así que el
-    modelo sale igual cada vez que se entrena.
-    """
+    """Word2Vec inicializa el vector de cada palabra a partir de un hash."""
     return int(hashlib.md5(texto.encode("utf-8")).hexdigest()[:8], 16)
 
 
@@ -83,7 +70,8 @@ def _media(vectores, dimension: int) -> np.ndarray:
 
 
 class BuscadorWord2Vec:
-    """Word2Vec propio (UD2.1), entrenado con los fragmentos, como en el caso práctico.
+    """
+    Word2Vec propio, entrenado con los fragmentos.
 
     El vector de un texto es la media de los vectores de sus palabras. Con un
     corpus tan pequeño es de esperar que quede por debajo de TF-IDF: los
@@ -102,10 +90,10 @@ class BuscadorWord2Vec:
         frases = [texto.split() for texto in limpiar_lista(fragmentos["texto"])]
         self.modelo = Word2Vec(
             sentences=frases,
-            vector_size=self.dimension,  # dimensión de cada vector
-            window=self.ventana,         # palabras de contexto a cada lado
-            min_count=1,                 # el corpus es pequeño: se usan todas
-            workers=1,                   # un hilo, para que el resultado sea reproducible
+            vector_size=self.dimension,  
+            window=self.ventana, # palabras de contexto a cada lado
+            min_count=1, # el corpus es pequeño: se usan todas
+            workers=1, # un hilo, para que el resultado sea reproducible
             seed=RANDOM_SEED,
             hashfxn=_hash_estable,
             epochs=self.epocas,
@@ -124,11 +112,11 @@ class BuscadorWord2Vec:
 
 
 class BuscadorPreentrenado:
-    """Vectores de palabra ya entrenados con mucho texto en español (UD2.1).
+    """
+    Vectores de palabra ya entrenados con mucho texto en español.
 
     Son los del modelo de spaCy (`es_core_news_md`, 300 dimensiones): el
-    equivalente a usar el Word2Vec de Google del notebook 2.1 del máster,
-    pero en español.
+    equivalente a usar el Word2Vec de Google del.
     """
 
     nombre = "Vectores preentrenados"
@@ -144,12 +132,11 @@ class BuscadorPreentrenado:
 
 
 class BuscadorZeroShot:
-    """Clasificación zero-shot con un Transformer en español (UD2.3).
+    """
+    Clasificación zero-shot con un Transformer en español.
 
-    Es el pipeline `zero-shot-classification` del notebook 2.3 del máster:
-    las «categorías» son los títulos de las fichas, y el modelo decide de
-    cuál habla la pregunta sin haber visto ningún ejemplo. El modelo es un
-    BERT en español ajustado para inferencia en lenguaje natural (XNLI).
+    Es el pipeline "zero-shot-classification": Las «categorías» son los títulos de las fichas, 
+    y el modelo decide de cuál habla la pregunta sin haber visto ningún ejemplo. 
     """
 
     nombre = "Zero-shot (Transformer)"
@@ -173,11 +160,9 @@ class BuscadorZeroShot:
         return pd.Series(r["scores"], index=fichas)
 
 
-# ---------------------------------------------------------------------------
-# Evaluación
-# ---------------------------------------------------------------------------
+# EVALUACIÓN
 def posicion(ranking: pd.Series, esperadas) -> float:
-    """Puesto (1, 2, ...) de la primera ficha correcta en el ranking; NaN si no está."""
+    """Puesto de la primera ficha correcta en el ranking."""
     for puesto, ficha in enumerate(ranking.index, 1):
         if ficha in esperadas:
             return puesto
@@ -185,20 +170,7 @@ def posicion(ranking: pd.Series, esperadas) -> float:
 
 
 def evaluar(buscador, preguntas: pd.DataFrame, candidatas=None) -> pd.DataFrame:
-    """Posición de la ficha correcta y puntuación máxima para cada pregunta.
-
-    Args:
-        buscador: un buscador ya ajustado.
-        preguntas: con columnas `pregunta` y `esperadas` (lista de fichas
-            correctas; vacía si la pregunta está fuera de alcance).
-        candidatas: fichas entre las que se elige; `None` son todas. Ante
-            una alarma se busca solo entre las de diagnóstico (F1-F7): el
-            glosario de señales no dice qué le pasa a la unidad.
-
-    Returns:
-        La tabla de preguntas con `primera` (ficha en primer puesto),
-        `puntuacion` (su puntuación), `posicion`, `acierto@1` y `acierto@3`.
-    """
+    """Posición de la ficha correcta y puntuación máxima para cada pregunta."""
     filas = []
     for p in preguntas.itertuples():
         ranking = buscador.puntuar_fichas(p.pregunta)
@@ -212,17 +184,7 @@ def evaluar(buscador, preguntas: pd.DataFrame, candidatas=None) -> pd.DataFrame:
 
 
 def leer_preguntas(ruta=PREGUNTAS_AUTOR) -> pd.DataFrame:
-    """Las preguntas del autor, de la tabla de `preguntas_autor.md`.
-
-    Las filas sin pregunta se ignoran: la plantilla trae filas vacías.
-
-    Returns:
-        Una fila por pregunta, con `id`, `tipo`, `pregunta`, `esperadas`
-        (lista de fichas; vacía si es «ninguna», fuera de alcance) y `nota`.
-
-    Raises:
-        ValueError: si alguna pregunta no dice qué ficha debería salir.
-    """
+    """Las preguntas del autor, de la tabla de `preguntas_autor.md`."""
     filas, errores = [], []
     for linea in ruta.read_text(encoding="utf-8").splitlines():
         celdas = [c.strip() for c in linea.strip().strip("|").split("|")]
@@ -240,13 +202,7 @@ def leer_preguntas(ruta=PREGUNTAS_AUTOR) -> pd.DataFrame:
 
 
 def elegir_umbral(puntuaciones, en_alcance) -> float:
-    """Umbral de «no lo sé»: por debajo, el asistente no responde.
-
-    Se prueban como umbral las propias puntuaciones y se elige el que acierta
-    más decisiones «responder / no lo sé», dando el mismo peso a las
-    preguntas en alcance que a las de fuera (exactitud equilibrada): las de
-    fuera son pocas, y sin ese peso el mejor umbral sería no negarse nunca.
-    """
+    """Umbral de «no lo sé»: por debajo, el asistente no responde."""
     puntuaciones, en_alcance = np.asarray(puntuaciones), np.asarray(en_alcance, dtype=bool)
     if en_alcance.all() or not en_alcance.any():
         raise ValueError("Hacen falta preguntas en alcance y fuera de alcance para elegir el umbral")

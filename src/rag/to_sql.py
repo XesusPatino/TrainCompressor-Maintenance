@@ -35,10 +35,9 @@ def cargar_fichas_sql(con: pyodbc.Connection, fichas: list | None = None) -> tup
     n_fragmentos = 0
     for ficha in fichas:
         documento = cursor.execute(
-            "INSERT INTO dbo.Base_Conocimiento_RAG (codigo, titulo, tipo, senales_relacionadas, revisada) "
-            "OUTPUT INSERTED.documento_id VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO dbo.Base_Conocimiento_RAG (codigo, titulo, tipo, senales_relacionadas) "
+            "OUTPUT INSERTED.documento_id VALUES (?, ?, ?, ?)",
             ficha["id"], ficha["titulo"], ficha["tipo"], ", ".join(ficha["senales"]),
-            int(ficha["revisada"] == "sí"),
         ).fetchval()
         orden = 0
         for seccion, vinetas in ficha["secciones"].items():
@@ -65,14 +64,13 @@ def leer_fichas_sql(con: pyodbc.Connection) -> list:
         Lista de fichas, ordenada por código (F1 a F8).
     """
     fichas = {}
-    for d in con.execute("SELECT documento_id, codigo, titulo, tipo, senales_relacionadas, revisada "
+    for d in con.execute("SELECT documento_id, codigo, titulo, tipo, senales_relacionadas "
                          "FROM dbo.Base_Conocimiento_RAG WHERE activo = 1 ORDER BY codigo").fetchall():
         fichas[d.documento_id] = {
             "id": d.codigo,
             "titulo": d.titulo,
             "tipo": d.tipo,
             "senales": [s.strip() for s in (d.senales_relacionadas or "").split(",") if s.strip()],
-            "revisada": "sí" if d.revisada else "no",
             "secciones": {},
         }
     for f in con.execute("SELECT documento_id, seccion, texto, fuentes FROM dbo.Fragmentos_RAG "

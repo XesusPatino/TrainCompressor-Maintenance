@@ -99,7 +99,6 @@ erDiagram
         nvarchar codigo UK
         nvarchar titulo
         nvarchar tipo
-        bit revisada
     }
     Fragmentos_RAG {
         int fragmento_id PK

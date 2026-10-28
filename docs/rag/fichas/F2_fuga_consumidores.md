@@ -3,7 +3,6 @@ id: F2
 titulo: Fuga de aire en la tubería de los consumidores
 tipo: averia
 senales: TP3, Reservoirs, LPS, DV_pressure, DV_eletric, Motor_current
-revisada: no
 ---
 
 ## Qué es

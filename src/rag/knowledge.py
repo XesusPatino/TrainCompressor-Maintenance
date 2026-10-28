@@ -1,12 +1,9 @@
-"""Base de conocimiento del asistente: lee las fichas y las parte en fragmentos.
+"""
+Base de conocimiento del asistente: lee las fichas y las parte en fragmentos.
 
 Fase 6 (`src/rag/plan_rag.md`). Las fichas (`docs/rag/fichas/`) son ficheros
 Markdown con una cabecera y cinco secciones de viñetas. Cada viñeta es un
 fragmento: la unidad que indexan los buscadores (`retrieval.py`).
-
-La única regla que se comprueba es la del plan del asistente: **cada viñeta cita al menos
-una fuente del catálogo** (`docs/rag/fuentes.md`), escrita entre corchetes,
-p. ej. `[MPT22]`. Así ninguna frase que llegue al operario sale de la nada.
 """
 
 from __future__ import annotations
@@ -28,19 +25,12 @@ SECCIONES = (
     "Casos documentados",
 )
 
-# Una cita: identificador en mayúsculas entre corchetes, p. ej. [MPT22] o [UCI-DD].
+# Una cita: identificador en mayúsculas entre corchetes. Ej. [MPT22] o [UCI-DD].
 CITA = re.compile(r"\[([A-Z][A-Z0-9-]*)\]")
 
 
 def fuentes_del_catalogo(ruta=CATALOGO) -> dict:
-    """Fuentes declaradas en el catálogo: {identificador: referencia}.
-
-    Son las filas de sus tablas con un identificador entre comillas invertidas
-    en la primera columna: `| `MPT22` | Veloso et al., ... |`. La referencia es
-    la segunda columna, sin el formato de Markdown ni el nombre del fichero
-    descargado que la cierra. La respuesta del asistente la usa para decir de
-    dónde sale cada frase.
-    """
+    """Fuentes declaradas en el catálogo."""
     fuentes = {}
     for linea in ruta.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^\|\s*`([A-Z][A-Z0-9-]*)`\s*\|([^|]*)\|", linea)
@@ -51,15 +41,13 @@ def fuentes_del_catalogo(ruta=CATALOGO) -> dict:
 
 
 def leer_ficha(ruta, catalogo) -> dict:
-    """Lee una ficha y comprueba que cada viñeta cita una fuente del catálogo.
+    """
+    Lee una ficha y comprueba que cada viñeta cita una fuente del catálogo.
 
     Returns:
         Diccionario con los campos de la cabecera (`id`, `titulo`, `tipo`,
         `senales`, `revisada`) y `secciones`: {sección: [(texto, fuentes)]}.
         El texto va sin las citas; las fuentes, en su lista.
-
-    Raises:
-        ValueError: con todos los problemas de la ficha, no solo el primero.
     """
     _, cabecera, cuerpo = ruta.read_text(encoding="utf-8").split("---", 2)
     ficha = {}
@@ -94,12 +82,7 @@ def leer_ficha(ruta, catalogo) -> dict:
 
 
 def ficha_glosario() -> dict:
-    """F8: qué significa cada señal, generada desde `SIGNAL_INFO`.
-
-    No es un fichero para no copiar la descripción de las señales en dos
-    sitios. Su fuente es la ficha oficial del dataset (`UCI-DD`), que es de
-    donde se volcó `SIGNAL_INFO`.
-    """
+    """F8: qué significa cada señal, generada desde `SIGNAL_INFO`."""
     vinetas = []
     for senal, info in SIGNAL_INFO.items():
         tipo = f"en {info['unidad']}" if info["tipo"] == "analógica" else "señal digital"
@@ -110,13 +93,12 @@ def ficha_glosario() -> dict:
         "titulo": "Qué significa cada señal",
         "tipo": "glosario",
         "senales": list(SIGNAL_INFO),
-        "revisada": "sí",
         "secciones": {"Qué es": vinetas},
     }
 
 
 def cargar_fichas(carpeta=FICHAS_DIR) -> list:
-    """Las fichas F1-F7 de la carpeta, más el glosario de señales (F8)."""
+    """Las fichas F1-F7 de la carpeta."""
     catalogo = fuentes_del_catalogo()
     fichas = [leer_ficha(ruta, catalogo) for ruta in sorted(carpeta.glob("F*_*.md"))]
     return fichas + [ficha_glosario()]

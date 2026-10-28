@@ -3,7 +3,6 @@ id: F4
 titulo: Arranque tras una parada
 tipo: no_averia
 senales: DV_eletric, Motor_current, TP3, Reservoirs
-revisada: no
 ---
 
 ## Qué es
@@ -19,7 +18,7 @@ revisada: no
 
 ## Qué comprobar
 
-- Cuánto dura la carga continua desde el arranque: en los arranques normales no pasa de unos 10 minutos (percentil 90), y una carga mucho más larga, como los 55 minutos del 17 de julio, hay que tratarla como una posible avería. [NB03]
+- Cuánto dura la carga continua desde el arranque: en los arranques normales no pasa de unos 10 minutos, y una carga mucho más larga, como los 55 minutos del 17 de julio, hay que tratarla como una posible avería. [NB03]
 
 ## Gravedad
 

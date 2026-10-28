@@ -3,7 +3,6 @@ id: F6
 titulo: Registro congelado
 tipo: no_averia
 senales: TP2, TP3, H1, DV_pressure, Reservoirs, Motor_current, Oil_temperature, COMP, DV_eletric, Towers, MPG, LPS, Pressure_switch, Oil_level, Caudal_impulses
-revisada: no
 ---
 
 ## Qué es
@@ -14,7 +13,6 @@ revisada: no
 ## Cómo se ve en las señales
 
 - Las siete señales analógicas (presiones, corriente del motor y temperatura del aceite) repiten exactamente el mismo valor en 30 lecturas seguidas o más. Con datos reales, nunca se repite más de una lectura seguida. [NB01]
-- Las lecturas llegan cada 12 segundos en lugar de cada 10, las torres del secador no se turnan, y una de cada cinco lecturas sale con las ocho señales digitales a cero a la vez. [NB01]
 - La lectura repetida puede ser cualquiera: el compresor parado, en vacío, en carga o incluso una imposible, con la válvula de salida en carga y el compresor sin admisión. [NB01]
 
 ## Qué comprobar
@@ -29,4 +27,3 @@ revisada: no
 ## Casos documentados
 
 - Los dos periodos de carga «sin explicación» de MetroPT-3, del 20 al 21 de abril y del 22 al 25 de junio, son tramos congelados: el registro repite una lectura en carga o una contradictoria. [NB01]
-- Las 10.226 lecturas con las ocho digitales a cero a la vez (el 0,67 % del registro), que se tenían por caídas sueltas del bloque digital, están todas dentro de estos tramos. [NB01]

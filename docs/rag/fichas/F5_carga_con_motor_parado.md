@@ -3,7 +3,6 @@ id: F5
 titulo: «En carga» con el motor parado
 tipo: no_averia
 senales: DV_eletric, Motor_current
-revisada: no
 ---
 
 ## Qué es

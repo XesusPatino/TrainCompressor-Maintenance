@@ -1,9 +1,8 @@
 ---
-id: F1
+id: F1 
 titulo: Fuga de aire por las purgas del secador
 tipo: averia
 senales: DV_pressure, DV_eletric, TP3, LPS, Motor_current
-revisada: no
 ---
 
 ## Qué es
@@ -15,16 +14,15 @@ revisada: no
 
 ## Cómo se ve en las señales
 
-- En MetroPT-3, las averías de firma A (episodios 1 a 13 del informe del experto) tienen `DV_pressure` entre 1,4 y 2,4 bar con el compresor en carga, frente a unos 0 bar en operación normal. [NB01] [DSAA21]
+- En MetroPT-3, las averías de firma A tienen `DV_pressure` entre 1,4 y 2,4 bar con el compresor en carga, frente a unos 0 bar en operación normal. [NB01] [DSAA21]
 - En la firma A el compresor no para de trabajar, pero el panel mantiene la presión y el presostato de baja (`LPS`) no se activa. [NB01]
-- Una `DV_pressure` alta en carga es compatible con aire que escapa por la descarga de las torres, pero es una hipótesis: ninguna fuente asigna un componente a las averías de MetroPT-3. [NB01] [MPT22]
 - En el caso de 2022 hubo además grandes caídas de presión y se activó `LPS`: esta avería también puede verse como una pérdida de presión. [MPT22]
 - En las alarmas de firma A, los motivos del modelo son el ciclo de trabajo y `DV_pressure`, a veces con la presión del panel o la temperatura del aceite. [NB05]
 
 ## Qué comprobar
 
 - Las purgas y trampas de condensado: una trampa atascada en abierto deja escapar aire comprimido, y atascada en cerrado arrastra el condensado aguas abajo, donde puede dañar otros componentes. [DOE-SB] [CAC-F5]
-- El estado del secador: secadores, postenfriadores y separadores se limpian y mantienen según las especificaciones del fabricante. [CAC-F5]
+- El estado del secador: secadores, postenfriadores y separadores hay que secarlos y realizarles mantenimiento. [CAC-F5]
 - Las fugas se localizan con un detector acústico de ultrasonidos, que reconoce el silbido del aire, o con agua jabonosa aplicada con una brocha en las zonas sospechosas. [DOE-T3]
 
 ## Gravedad

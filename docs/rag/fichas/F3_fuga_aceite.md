@@ -3,7 +3,6 @@ id: F3
 titulo: Fuga de aceite del compresor
 tipo: averia
 senales: Oil_level, Oil_temperature, Motor_current, TP2
-revisada: no
 ---
 
 ## Qué es

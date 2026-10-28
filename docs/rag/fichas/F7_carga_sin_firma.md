@@ -3,7 +3,6 @@ id: F7
 titulo: Carga casi permanente sin firma de avería
 tipo: sin_explicar
 senales: DV_eletric, Motor_current, DV_pressure, TP3, LPS, Oil_temperature
-revisada: no
 ---
 
 ## Qué es
