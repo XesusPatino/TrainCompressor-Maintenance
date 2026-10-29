@@ -24,7 +24,7 @@ from src.rag.preprocess import limpiar
 
 # Umbral de "no lo sé" de TF-IDF, elegido con las preguntas impares de
 # `docs/rag/evaluacion/preguntas_autor.md`:
-UMBRAL_NO_LO_SE = 0.44
+UMBRAL_CONFIANZA = 0.44
 
 # Fichas que se enseñan ante una pregunta: 
 FICHAS_POR_PREGUNTA = 3
@@ -79,7 +79,7 @@ def responder_alarma(tabla, alarma, fichas: dict, motivos=None,
 
 
 def responder_pregunta(pregunta: str, buscador, fichas: dict,
-                       umbral: float = UMBRAL_NO_LO_SE,
+                       umbral: float = UMBRAL_CONFIANZA,
                        k: int = FICHAS_POR_PREGUNTA) -> dict:
     """Respuesta a una pregunta escrita, con el buscador TF-IDF ya ajustado."""
     similitudes = buscador.similitudes(pregunta)
@@ -90,21 +90,20 @@ def responder_pregunta(pregunta: str, buscador, fichas: dict,
         "pregunta": pregunta,
         "puntuacion": float(ranking.iloc[0]),
         "umbral": umbral,
-        "no_lo_se": bool(ranking.iloc[0] < umbral),
+        "confianza": "alta" if ranking.iloc[0] >= umbral else "baja",
         "compatibles": [],
     }
-    if not respuesta["no_lo_se"]:
-        for ficha, puntuacion in ranking[ranking > 0].head(k).items():
-            de_la_ficha = np.flatnonzero(buscador.fichas == ficha)
-            mejor = de_la_ficha[similitudes[de_la_ficha].argmax()]
-            respuesta["compatibles"].append({
-                "ficha": ficha,
-                "titulo": fichas[ficha]["titulo"],
-                "puntuacion": float(puntuacion),
-                "texto": buscador.fragmentos.at[mejor, "texto"],
-                "fuentes": buscador.fragmentos.at[mejor, "fuentes"].split(", "),
-                "palabras": sorted(palabras & set(buscador.limpios[mejor].split())),
-            })
+    for ficha, puntuacion in ranking[ranking > 0].head(k).items():
+        de_la_ficha = np.flatnonzero(buscador.fichas == ficha)
+        mejor = de_la_ficha[similitudes[de_la_ficha].argmax()]
+        respuesta["compatibles"].append({
+            "ficha": ficha,
+            "titulo": fichas[ficha]["titulo"],
+            "puntuacion": float(puntuacion),
+            "texto": buscador.fragmentos.at[mejor, "texto"],
+            "fuentes": buscador.fragmentos.at[mejor, "fuentes"].split(", "),
+            "palabras": sorted(palabras & set(buscador.limpios[mejor].split())),
+        })
     citadas = sorted({f for c in respuesta["compatibles"] for f in c["fuentes"]})
     respuesta["fuentes"] = citadas
     respuesta["avisos"] = _avisos(citadas)
@@ -135,7 +134,7 @@ def como_texto(respuesta: dict, catalogo: dict | None = None) -> str:
                        f"({round(100 * m['peso'])} % del empuje hacia la alarma)"
                        for n, m in enumerate(respuesta["motivos"], 1)]
         if respuesta["compatibles"]:
-            lineas += ["", f"Compatible con (patrón de señales «{respuesta['patron']}»; "
+            lineas += ["", f"Compatible con (patrón de señales \"{respuesta['patron']}\"; "
                            "no es un diagnóstico)"]
             lineas += [f"  · {c['ficha']} · {c['titulo']}" for c in respuesta["compatibles"]]
             for titulo, vinetas in (("Qué comprobar", respuesta["comprobar"]),
@@ -147,16 +146,20 @@ def como_texto(respuesta: dict, catalogo: dict | None = None) -> str:
                            "de conocimiento."]
     else:
         lineas.append(f"PREGUNTA: {respuesta['pregunta']}")
-        if respuesta["no_lo_se"]:
-            lineas += ["", "No lo sé: nada de la base de conocimiento se parece lo bastante "
-                           f"a la pregunta (similitud {_num(respuesta['puntuacion'])}, "
-                           f"umbral {_num(respuesta['umbral'])})."]
-        else:
+        if not respuesta["compatibles"]:
+            lineas += ["", "No lo sé: ninguna ficha de la base de conocimiento comparte "
+                           "palabras con la pregunta."]
+        elif respuesta["confianza"] == "alta":
             lineas += ["", "Fichas compatibles, de más a menos parecida"]
-            for c in respuesta["compatibles"]:
-                lineas += [f"  · {c['ficha']} · {c['titulo']} (similitud {_num(c['puntuacion'])})",
-                           f"    «{c['texto']}» {_citas(c['fuentes'])}",
-                           f"    En común con la pregunta: {', '.join(c['palabras'])}"]
+        else:
+            lineas += ["", "No encuentro una ficha que encaje claramente con la pregunta "
+                           f"(similitud {_num(respuesta['puntuacion'])}, por debajo de "
+                           f"{_num(respuesta['umbral'])}). Lo más parecido es esto; "
+                           "compruébalo antes de usarlo:"]
+        for c in respuesta["compatibles"]:
+            lineas += [f"  · {c['ficha']} · {c['titulo']} (similitud {_num(c['puntuacion'])})",
+                       f"    \"{c['texto']}\" {_citas(c['fuentes'])}",
+                       f"    En común con la pregunta: {', '.join(c['palabras'])}"]
     if respuesta["fuentes"]:
         lineas += ["", "Fuentes"] + [f"  [{f}] {catalogo.get(f, f)}" for f in respuesta["fuentes"]]
     if respuesta["avisos"]:

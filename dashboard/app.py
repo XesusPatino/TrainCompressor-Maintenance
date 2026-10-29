@@ -425,12 +425,15 @@ def panel_por_que(estado: dict, iso: str) -> None:
 
 
 def respuesta_a_pregunta(respuesta: dict) -> None:
-    if respuesta["no_lo_se"]:
-        st.markdown(f"No lo sé: nada de la base de conocimiento se parece lo bastante a la pregunta "
-                    f"(similitud {num(respuesta['puntuacion'])}, umbral {num(respuesta['umbral'])}).")
+    if not respuesta["compatibles"]:
+        st.markdown("No lo sé: ninguna ficha de la base de conocimiento comparte palabras con la pregunta.")
+    elif respuesta["confianza"] == "baja":
+        st.markdown(f"No encuentro una ficha que encaje claramente con la pregunta "
+                    f"(similitud {num(respuesta['puntuacion'])}, por debajo de {num(respuesta['umbral'])}). "
+                    "Lo más parecido es esto; compruébalo antes de usarlo:")
     for c in respuesta["compatibles"]:
         st.markdown(f"**{c['ficha']} · {c['titulo']}** (similitud {num(c['puntuacion'])})  \n"
-                    f"«{c['texto']}» {citas(c['fuentes'])}")
+                    f"\"{c['texto']}\" {citas(c['fuentes'])}")
     for aviso in respuesta["avisos"]:
         st.caption(f"⚠️ {aviso}")
 
