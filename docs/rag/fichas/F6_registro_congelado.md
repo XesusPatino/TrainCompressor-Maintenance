@@ -27,4 +27,4 @@ senales: TP2, TP3, H1, DV_pressure, Reservoirs, Motor_current, Oil_temperature, 
 
 ## Casos documentados
 
-- Los dos periodos de carga «sin explicación» de MetroPT-3, del 20 al 21 de abril y del 22 al 25 de junio, son tramos congelados: el registro repite una lectura en carga o una contradictoria. [NB01]
+- Los dos periodos de carga "sin explicación" de MetroPT-3, del 20 al 21 de abril y del 22 al 25 de junio, son tramos congelados: el registro repite una lectura en carga o una contradictoria. [NB01]

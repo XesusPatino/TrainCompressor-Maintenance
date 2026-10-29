@@ -27,7 +27,7 @@ senales: DV_pressure, DV_eletric, TP3, LPS, Motor_current
 
 ## Gravedad
 
-- Alta: las tres averías de MetroPT-3 con parte de mantenimiento que tienen la firma A (UCI #1 a #3) figuran en los partes con gravedad «high stress». [UCI-DD] [NB01]
+- Alta: las tres averías de MetroPT-3 con parte de mantenimiento que tienen la firma A (UCI #1 a #3) figuran en los partes con gravedad "high stress". [UCI-DD] [NB01]
 - La unidad de producción de aire no tiene redundancia, y su avería obliga a retirar el tren para repararlo. [MPT22]
 - La operadora pide detectar la avería al menos 2 horas antes de que el tren deje de estar operativo, para retirarlo de la vía con seguridad. [MPT22]
 - En el caso de 2022 de esta avería, el compresor compensó la pérdida de aire y el tren siguió en servicio hasta que la válvula volvió a funcionar. [MPT22]

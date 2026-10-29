@@ -401,11 +401,11 @@ class Sistema:
             tipo = patron_senales
             severidad = SEVERIDAD_SQL.get(fichas[0]["gravedad"], "media") if fichas else "media"
             descripcion = (f"Avería confirmada por el operario desde el dashboard. Patrón de señales "
-                           f"«{patron_senales}», compatible con {compatibles}.")
+                           f"\"{patron_senales}\", compatible con {compatibles}.")
         else:
             tipo, severidad = "falsa_alarma", "baja"
             descripcion = (f"Falsa alarma, según el operario desde el dashboard. Patrón de señales "
-                           f"«{patron_senales}».")
+                           f"\"{patron_senales}\".")
         valores = {
             "fecha_fin": fin.to_pydatetime(),
             "tipo_fallo": tipo,

@@ -33,8 +33,8 @@ Las fases van de la 0 a la 10, y cada fase de análisis tiene su notebook con el
 | 3 | Modelo supervisado binario (comparativa de algoritmos) | **completada** — [`notebooks/03_modelo_supervisado.ipynb`](notebooks/03_modelo_supervisado.ipynb) |
 | 4 | Isolation Forest (detección de anomalías) | **completada** — [`notebooks/04_isolation_forest.ipynb`](notebooks/04_isolation_forest.ipynb); no aporta como alarma |
 | 5 | SHAP sobre ambos modelos | **completada** — [`notebooks/05_shap.ipynb`](notebooks/05_shap.ipynb) |
-| 6 | Asistente: fichas y buscadores | **completada**: base de conocimiento ([`docs/rag/fichas/`](docs/rag/fichas/)) y evaluación de los buscadores ([`notebooks/06_rag.ipynb`](notebooks/06_rag.ipynb)). Queda la revisión técnica de las fichas por el autor. Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
-| 7 | Asistente: la respuesta | **completada**: plantilla fija con fuentes ([`notebooks/07_asistente.ipynb`](notebooks/07_asistente.ipynb), [`src/rag/answer.py`](src/rag/answer.py)) |
+| 6 | Asistente: fichas y buscadores | **completada**: base de conocimiento revisada por el autor ([`docs/rag/fichas/`](docs/rag/fichas/)) y evaluación de los buscadores con alarmas reales y 58 preguntas de operario ([`notebooks/06_rag.ipynb`](notebooks/06_rag.ipynb)). Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
+| 7 | Asistente: la respuesta | **completada**: plantilla fija con fuentes, con dos niveles de confianza ante una pregunta ([`notebooks/07_asistente.ipynb`](notebooks/07_asistente.ipynb), [`src/rag/answer.py`](src/rag/answer.py)) |
 | 8 | Base de datos (SQL Server) | **completada**: esquema ([`sql/`](sql/)) y carga ([`src/data/ingest_sql.py`](src/data/ingest_sql.py)) en SQL Server 2025 Express, verificada contra el código |
 | 9 | API REST (FastAPI) | **completada**: junio-julio reproducidos desde la base ([`src/models/replay.py`](src/models/replay.py)), con el mismo resultado que el notebook 03; API con `/predict`, `/explain` y `/prescribe` sobre un reloj simulado, verificada contra el notebook 07, y `/confirmar` para que el operario confirme o descarte cada alarma ([`api/main.py`](api/main.py), lógica en [`src/sistema.py`](src/sistema.py)) |
 | 10 | Dashboard (Streamlit) | **en curso**: versión 2 ([`dashboard/app.py`](dashboard/app.py)), un panel de telemetría en oscuro: esquema de la unidad de producción de aire con cada pieza en rojo o naranja según la alarma y la gravedad de su ficha, alarmas con la decisión del operario, gráficas, reloj simulado y asistente. Solo habla con la API |
@@ -69,9 +69,9 @@ Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **
 
 **Y el informe del experto lo confirma.** Davari et al. (*DSAA 2021*) publican los 21 fallos que registró el experto de la operadora entre abril y julio. De los cinco días sospechosos, los tres que caen en ese periodo (12 abr, 13 may y 20 may) están en su lista.
 
-**Hay dos firmas de avería, no una** ([`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb), parte 3). En los 13 episodios de abril a junio, `DV_pressure` sube con el compresor en carga, compatible con aire escapando por la descarga de las torres secadoras; en los 3 de julio, `TP3` cae y salta el presostato de baja, compatible con una pérdida aguas abajo. La lectura física es una hipótesis: ninguna fuente da el componente de cada avería. Todos los episodios de entrenamiento son del primer tipo, y la evaluación incluye los del segundo.
+**Hay dos firmas de avería, no una** ([`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb), sección 8). En los 13 episodios de abril a junio, `DV_pressure` sube con el compresor en carga, compatible con aire escapando por la descarga de las torres secadoras; en los 3 de julio, `TP3` cae y salta el presostato de baja, compatible con una pérdida aguas abajo. La lectura física es una hipótesis: ninguna fuente da el componente de cada avería. Todos los episodios de entrenamiento son del primer tipo, y la evaluación incluye los del segundo.
 
-**El registro se congela a ratos.** En nueve tramos, unas 170 horas, el sistema de adquisición repite la misma lectura cada 12 segundos. No son datos del compresor, y el análisis exploratorio los quita. Los dos periodos de carga «sin explicación» que quedaban abiertos (el 20-21 de abril y el 22-25 de junio) eran dos de ellos. Desde el 13/10/2026 el cálculo de variables también los quita, con las mismas funciones que el análisis exploratorio (`find_frozen_readings()` y `mask_frozen_stretches()`, en [`src/data/loader.py`](src/data/loader.py)): cada tramo cuenta como un hueco del registro. Falta repetir con la tabla nueva las fases 2 a 5; hasta entonces, las cifras de los modelos son las de antes.
+**El registro se congela a ratos.** En nueve tramos, unas 170 horas, el sistema de adquisición repite la misma lectura cada 12 segundos. No son datos del compresor, y el análisis exploratorio los quita. Los dos periodos de carga "sin explicación" que quedaban abiertos (el 20-21 de abril y el 22-25 de junio) eran dos de ellos. Desde el 13/10/2026 el cálculo de variables también los quita, con las mismas funciones que el análisis exploratorio (`find_frozen_readings()` y `mask_frozen_stretches()`, en [`src/data/loader.py`](src/data/loader.py)): cada tramo cuenta como un hueco del registro. Las cifras de los modelos que siguen son ya sin ellos.
 
 ## Resultado del modelo supervisado
 
@@ -79,46 +79,46 @@ Entrenado con abril-mayo (10 episodios del experto) y evaluado en junio-julio (6
 
 | Método | Episodios detectados | Falsas alarmas | Precisión |
 |---|---|---|---|
-| **Random Forest (referencia)** | 5/6 | 1 | 0,83 |
+| **XGBoost (referencia)** | 6/6 | 1 | 0,86 |
+| Random Forest | 6/6 | 2 | 0,75 |
 | Regresión logística | 5/6 | 1 | 0,83 |
-| XGBoost | 4/6 | 1 | 0,80 |
-| Regla `pct_carga_60min >= 50` | 6/6 | 5 | 0,55 |
+| Regla `pct_carga_60min >= 50` | 6/6 | 4 | 0,60 |
 
-El modelo cambia un episodio de recall por cuatro falsas alarmas menos en dos meses, y la única que da no es falsa: el 8 de junio el compresor sigue en carga continua con la avería UCI #3 aún sin reparar. Las dos averías de UCI del periodo se detectan con 9 y 78 horas de margen sobre la intervención, frente a las 2 que exige la operadora. Lo que se pierde es un episodio de la segunda firma, que el modelo no vio al entrenar.
+XGBoost detecta los seis episodios, también los tres de la segunda firma, que no vio al entrenar, y quita tres de las cuatro falsas alarmas de la regla. La única que da no es falsa: el 8 de junio el compresor sigue en carga continua con la avería UCI #3 aún sin reparar. Las dos averías de UCI del periodo se detectan con 9 y 78 horas de margen sobre la intervención, frente a las 2 que exige la operadora. XGBoost y Random Forest quedan empatados dentro del ruido: XGBoost es el que eligió el procedimiento, fijado de antemano y solo con los datos de entrenamiento.
 
 ## Resultado del detector de anomalías
 
-Un Isolation Forest entrenado solo con la operación normal de febrero promete lo que al supervisado le falta: no necesita haber visto una avería para señalarla ([`notebooks/04_isolation_forest.ipynb`](notebooks/04_isolation_forest.ipynb)). En la práctica **no compensa**. En junio-julio, con el umbral calibrado igual que el del supervisado, la versión entrenada solo con febrero detecta 3 de 6 episodios, y la que se reentrena cada semana los detecta todos, pero con 29 falsas alarmas en dos meses. La mayoría de esas falsas alarmas son arranques del tren tras una parada, que para un detector sin etiquetas son tan raros como una avería.
+Un Isolation Forest entrenado solo con la operación normal de febrero promete lo que al supervisado le falta: no necesita haber visto una avería para señalarla ([`notebooks/04_isolation_forest.ipynb`](notebooks/04_isolation_forest.ipynb)). En la práctica **no compensa**. En junio-julio, con el umbral calibrado igual que el del supervisado, la versión entrenada solo con febrero detecta 3 de 6 episodios, y la que se reentrena cada semana los detecta todos, pero con 31 falsas alarmas en dos meses. 27 de esas falsas alarmas son arranques del tren tras una parada, que para un detector sin etiquetas son tan raros como una avería.
 
-Deja dos lecciones útiles: la versión que se reentrena cada semana **anticipa 13 horas** la única avería con degradación progresiva, y la avería de julio que se le escapa al supervisado se reconoce mejor con una sola variable física —carga continua al arrancar— que con un detector genérico. **El detector principal del sistema es el supervisado.**
+Deja dos lecciones útiles: la versión que se reentrena cada semana **anticipa casi 8 horas** la única avería con degradación progresiva, y el arranque averiado del 17 de julio se reconoce mejor con una sola variable física —carga continua al arrancar— que con un detector genérico. **El detector principal del sistema es el supervisado.**
 
 ## Qué ha aprendido el modelo (SHAP)
 
 SHAP reparte cada predicción entre las variables que la producen, y sirve para dos cosas: auditar qué ha aprendido el modelo y explicarle al operario por qué salta cada alarma ([`notebooks/05_shap.ipynb`](notebooks/05_shap.ipynb)). Las variables se agrupan por la señal física de la que salen, porque SHAP reparte al azar el mérito entre variables que dicen lo mismo.
 
 - **El modelo ha aprendido la física de la fuga.** El grupo que más pesa es el ciclo de trabajo: el compresor que no para.
-- **Pero está atado al tipo de avería que vio al entrenar.** Con `DV_pressure` alta, la señal de la firma A, suma hasta +0,12 de probabilidad; en las averías de la firma B, donde `DV_pressure` es normal, resta hasta 0,22. La avería de julio que se escapa se queda en 0,55 por esa resta, con el umbral en 0,70.
-- **Las señales propias de la firma B están en el modelo, pero no las usa.** Ninguno de sus 300 árboles corta por el presostato de baja (`LPS`), que en abril-mayo nunca se activó en una avería, y la presión del panel (`TP3`) apenas pesa. No es un problema de umbral: el modelo necesita ver esa avería al entrenar.
-- **Lo que evita las falsas alarmas son tres frenos**: la corriente del motor, `DV_pressure` y la temperatura del aceite. El aceite, que el EDA señaló por su sesgo estacional, no detecta averías: solo frena falsas alarmas.
-- **Cada alarma sale con dos o tres motivos físicos**, y los motivos distinguen las dos firmas: ciclo de trabajo y `DV_pressure` en la A, ciclo y corriente en la B. Es la entrada del asistente prescriptivo.
-- **Las falsas alarmas del Isolation Forest en los arranques tienen una causa concreta**: al empezar cada tramo, dos variables de ciclo de una hora trabajan con 15 minutos de historia y hacen que todo arranque parezca anómalo. Queda como primera mejora de las variables.
+- **Pero está atado al tipo de avería que vio al entrenar.** `DV_pressure` alta, la señal de la firma A, empuja hacia la alarma; en las averías de la firma B, donde `DV_pressure` es normal, la frena. Ya no le cuesta ninguna avería: las tres de la firma B pasan el umbral por el ciclo de trabajo y la corriente del motor, la parte común a las dos firmas.
+- **La firma B se detecta sin entenderla.** Ninguno de sus 300 árboles corta por el presostato de baja (`LPS`), que en abril-mayo nunca se activó en una avería, y la presión del panel (`TP3`) la usa como en la firma A: en dos de las tres averías de la firma B, resta. Solo se arregla si el modelo ve esa avería al entrenar.
+- **Lo que evita las falsas alarmas son tres frenos**: la corriente del motor, `DV_pressure` y la temperatura del aceite. Con ellos, las tres falsas alarmas de la regla con el motor parado se quedan entre 0,01 y 0,14 de probabilidad.
+- **Cada alarma sale con dos o tres motivos físicos**, y los motivos distinguen las dos firmas: `DV_pressure` está en las seis alarmas de la firma A y en ninguna de la B. Es la entrada del asistente prescriptivo.
 
 ## El asistente: qué ficha encuentra cada técnica de PLN
 
-El asistente busca en una base de conocimiento de 8 fichas (96 frases, cada una con su fuente) con cuatro técnicas del temario: TF-IDF, un Word2Vec entrenado con las fichas, vectores de palabra preentrenados en español y un Transformer zero-shot ([`notebooks/06_rag.ipynb`](notebooks/06_rag.ipynb)). Se evalúa de dos formas:
-- con las 37 alarmas reales de junio-julio del Random Forest, la regla y el Isolation Forest, descritas con frases fijas a partir de las señales;
-- con 30 preguntas en lenguaje de operario, 5 de ellas sin respuesta en la base.
+El asistente busca en una base de conocimiento de 8 fichas (98 frases, cada una con su fuente) con cuatro técnicas del temario: TF-IDF, un Word2Vec entrenado con las fichas, vectores de palabra preentrenados en español y un Transformer zero-shot ([`notebooks/06_rag.ipynb`](notebooks/06_rag.ipynb)). Se evalúa de dos formas:
+- con 39 situaciones reales de junio-julio (las alarmas de XGBoost y las falsas alarmas de la regla y del Isolation Forest), descritas con frases fijas a partir de las señales;
+- con 58 preguntas en lenguaje de operario, 13 de ellas sin respuesta en la base, en dos tandas: 30 de desarrollo, para comparar los buscadores y fijar el umbral, y 28 de prueba, que se pasan una sola vez, al final.
 
-- **Ningún buscador es fiable con alarmas.** TF-IDF acierta 2 de cada 3 patrones de señales, pero falla los arranques: las frases que dicen que todo está normal tapan la que dice que es un arranque. El Transformer solo acierta cuando la descripción repite el título de la ficha, y las medias de vectores diluyen la única palabra que distingue.
+- **Ningún buscador es fiable con alarmas.** El mejor, TF-IDF, acierta la mitad de los patrones de señales. Cada buscador tiene una ficha que pone primera casi siempre, y el Transformer solo acierta cuando la descripción repite el título de la ficha.
 - **Por eso, ante una alarma, la ficha la eligen las propias señales.** El patrón de señales es transparente y se explica señal por señal; buscar por texto añade un paso que solo puede equivocarse.
-- **La firma B se ve tarde.** A los 15 minutos de la alarma, `TP3` todavía no ha caído y `LPS` no se ha activado. La respuesta a una alarma se actualiza mientras dure.
-- **Con preguntas escritas, ninguno domina.** Los cuatro aciertan a la primera entre el 52 % y el 64 %, y cada uno acierta tipos de pregunta distintos: el Transformer, las de diagnóstico; los vectores preentrenados, las de qué revisar; TF-IDF, las de señales. **TF-IDF pone la ficha correcta entre las tres primeras en el 92 % de las preguntas**, y es el único cuyas puntuaciones permiten, aunque con poco margen, decir «no lo sé». Es el que usa el asistente para las preguntas.
+- **La firma B puede verse tarde.** En la avería del 15 de julio, `TP3` no cae ni se activa `LPS` hasta casi tres horas después de saltar la alarma. La respuesta a una alarma se actualiza mientras dure.
+- **Con preguntas escritas, TF-IDF.** Con las de desarrollo ninguno domina (de 12 a 17 aciertos de 25 en el primer puesto). Con las de prueba, TF-IDF, elegido antes de verlas, es el mejor: acierta 14 de 20 en el primer puesto, empatado con los vectores preentrenados, y pone una ficha correcta entre las tres primeras en las 20. Además, es el único que puede explicar su elección.
+- **Ningún buscador sabe cuándo no está seguro.** Las puntuaciones de las preguntas con respuesta y sin ella se solapan. Por eso el umbral (0,44) no hace callar al asistente: decide si la respuesta sale con confianza alta o con un aviso.
 
 **La respuesta** ([`notebooks/07_asistente.ipynb`](notebooks/07_asistente.ipynb), [`src/rag/answer.py`](src/rag/answer.py)) sigue siempre la misma plantilla:
-- **Ante una alarma:** qué se ve en las señales, por qué ha saltado (SHAP), con qué es compatible, qué comprobar, qué gravedad tiene y de dónde sale cada frase.
-- **Ante una pregunta:** las tres fichas más parecidas, cada una con su frase más parecida y las palabras en común, o «no lo sé».
+- **Ante una alarma:** qué se ve en las señales, por qué ha saltado (SHAP), con qué es compatible, qué comprobar, qué gravedad tiene y de dónde sale cada frase. Si las señales no encajan con ningún patrón, "no lo sé".
+- **Ante una pregunta:** siempre las tres fichas más parecidas, cada una con su frase más parecida y las palabras en común. Si la mejor no llega al umbral, salen con un aviso, y solo dice "no lo sé" si ninguna ficha comparte palabras con la pregunta.
 
-Con las alarmas reales, las 6 de firma A se reconocen desde el minuto 15, y las 2 de firma B, a los 30 y a los 165 minutos, gracias a que la respuesta se actualiza. Con las preguntas, cuando responde, enseña una ficha correcta 17 de 18 veces; a cambio, se calla en 7 de las 25 que tenían respuesta.
+Con las alarmas reales de XGBoost, las 6 de firma A y 2 de las 3 de firma B se reconocen desde el minuto 15, y la del 15 de julio, a los 165, gracias a que la respuesta se actualiza. Con las 20 preguntas de prueba que tienen respuesta, enseña siempre una ficha correcta entre las tres, pero 14 salen con el aviso; de las 8 sin respuesta, 7 salen con el aviso. Esta forma de responder, con dos niveles de confianza, se decidió después de ver la prueba.
 
 ## Decisiones metodológicas
 

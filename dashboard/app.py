@@ -63,7 +63,7 @@ MOMENTOS = {
     "5 jun · firma A": ("2020-06-05T10:12", "Avería UCI #3 recién confirmada, de firma A: DV_pressure alta "
                                            "en carga, compatible con aire escapando por las purgas de las "
                                            "torres secadoras."),
-    "8 jun · sin reparar": ("2020-06-08T12:20", "La única «falsa» alarma: es la avería del 5 de junio, "
+    "8 jun · sin reparar": ("2020-06-08T12:20", 'La única "falsa" alarma: es la avería del 5 de junio, '
                                                 "que aún no se había reparado."),
     "23 jun · registro congelado": ("2020-06-23T12:00", "El registro repite la misma lectura desde el 22 de "
                                                         "junio por la tarde: no son datos del compresor, y el "
@@ -380,7 +380,7 @@ def panel_que_hacer(estado: dict, iso: str) -> None:
     if alarma["fichas"]:
         chips = " ".join(chip(f"{f['ficha']} · {f['titulo']} · {f['gravedad'].lower()}",
                               COLOR_GRAVEDAD.get(f["gravedad"], TENUE)) for f in alarma["fichas"])
-        st.markdown(f"**Compatible con** (patrón «{alarma['patron']}»; no es un diagnóstico)<br>{chips}",
+        st.markdown(f"**Compatible con** (patrón \"{alarma['patron']}\"; no es un diagnóstico)<br>{chips}",
                     unsafe_allow_html=True)
         st.markdown("**Qué comprobar**  \n" + "\n".join(f"- {v['texto']} {citas(v['fuentes'])}"
                                                       for v in respuesta["comprobar"]))
@@ -431,6 +431,8 @@ def respuesta_a_pregunta(respuesta: dict) -> None:
         st.markdown(f"No encuentro una ficha que encaje claramente con la pregunta "
                     f"(similitud {num(respuesta['puntuacion'])}, por debajo de {num(respuesta['umbral'])}). "
                     "Lo más parecido es esto; compruébalo antes de usarlo:")
+    else:
+        st.markdown("Fichas compatibles, de más a menos parecida:")
     for c in respuesta["compatibles"]:
         st.markdown(f"**{c['ficha']} · {c['titulo']}** (similitud {num(c['puntuacion'])})  \n"
                     f"\"{c['texto']}\" {citas(c['fuentes'])}")
@@ -525,7 +527,7 @@ def panel(resumen: dict) -> None:
                         f"{pd.Timestamp(estado['minuto']):%H:%M} · el aire circula de izquierda a derecha</div>",
                         unsafe_allow_html=True)
             st.markdown(como_imagen(esquema(estado["equipo"])), unsafe_allow_html=True)
-            st.caption("**Rojo:** alarma en la pieza que señala el asistente, con gravedad «Alta» en su ficha. "
+            st.caption("**Rojo:** alarma en la pieza que señala el asistente, con gravedad \"Alta\" en su ficha. "
                        "**Naranja:** aviso; una señal fuera de lo normal, o una avería de gravedad baja o sin "
                        "determinar. **Gris:** motor parado. El trazo azul que se mueve es el aire, con el "
                        "compresor en carga.")

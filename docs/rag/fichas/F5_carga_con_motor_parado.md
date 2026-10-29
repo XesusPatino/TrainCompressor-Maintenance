@@ -1,6 +1,6 @@
 ---
 id: F5
-titulo: «En carga» con el motor parado
+titulo: "En carga" con el motor parado
 tipo: no_averia
 senales: DV_eletric, Motor_current
 ---
@@ -9,7 +9,7 @@ senales: DV_eletric, Motor_current
 
 - `DV_eletric` es la señal de la válvula de salida del compresor: está activa en carga e inactiva con el compresor parado o en vacío. [UCI-DD]
 - La corriente del motor debería estar cerca de 0 A con el compresor parado, de 4 A en vacío y de 7 A en carga. [UCI-DD]
-- Si la válvula dice «en carga» y el motor está parado, las dos señales se contradicen: el compresor no está comprimiendo aire. [NB05] [UCI-DD]
+- Si la válvula dice "en carga" y el motor está parado, las dos señales se contradicen: el compresor no está comprimiendo aire. [NB05] [UCI-DD]
 
 ## Cómo se ve en las señales
 
@@ -26,4 +26,4 @@ senales: DV_eletric, Motor_current
 
 ## Casos documentados
 
-- Regla `pct_carga_60min >= 50`, junio-julio: en sus 3 falsas alarmas genuinas (2 de junio, 14 y 31 de julio), `DV_eletric` lee «en carga» con el motor parado o casi. [NB05]
+- Regla `pct_carga_60min >= 50`, junio-julio: en sus 3 falsas alarmas genuinas (2 de junio, 14 y 31 de julio), `DV_eletric` lee "en carga" con el motor parado o casi. [NB05]

@@ -481,24 +481,31 @@ Qué fracción de cada minuto estuvo activa cada señal digital:
 
 **Un chat para preguntas escritas del operario.** Escribe la pregunta y pulsa Enter o la flecha.
 
-**Cómo responde:**
-- busca en las **96 frases de las 8 fichas** con **TF-IDF**, una técnica del temario de PLN;
-- enseña **hasta tres fichas**, de la más a la menos parecida, cada una con su similitud (de 0 a 1), su frase más parecida a la pregunta y sus fuentes;
-- **si la ficha más parecida no llega a 0,36 de similitud, responde «No lo sé»**, con la similitud y el umbral.
+**Cómo responde** (desde el 29/10/2026):
+- busca en las **98 frases de las 8 fichas** con **TF-IDF**, una técnica del temario de PLN;
+- enseña siempre **las tres fichas más parecidas**, de la más a la menos parecida, cada una con su similitud (de 0 a 1), su frase más parecida a la pregunta y sus fuentes;
+- **si la más parecida llega a 0,44 de similitud**, las presenta como "Fichas compatibles, de más a menos parecida";
+- **si no llega**, sale antes un aviso: "No encuentro una ficha que encaje claramente con la pregunta (similitud…, por debajo de 0,44). Lo más parecido es esto; compruébalo antes de usarlo";
+- **solo responde "No lo sé"** si ninguna ficha comparte ninguna palabra con la pregunta.
+
+Hasta el 29/10 respondía "No lo sé" a todo lo que no llegaba al umbral, y se callaba en muchas preguntas que sí tenían su ficha entre las tres primeras.
 
 **No es un chatbot:** no redacta nada, solo elige frases de las fichas. Responde lo mismo a la misma pregunta. **Se ven las tres últimas preguntas**, y el historial se borra al recargar la página.
 
 **Consejos para preguntar:**
 - **Funcionan mejor las preguntas con palabras de las fichas:** fuga, purgas, secador, torres, tubería, presión, `LPS`, `TP3`, arranque, aceite, corriente, carga…
-- **Ejemplos que funcionan:**
-  - «¿Por qué el compresor no para de cargar?»
-  - «¿Qué compruebo si hay una fuga de aire?»
-  - «¿Qué significa LPS?»
-- **Límites conocidos** (evaluación del notebook 06, con 30 preguntas de operario):
-  - con respuesta en las fichas, se calla en 7 de 25;
-  - cuando responde, enseña una ficha correcta 17 de 18 veces;
-  - fuera de alcance, se calla en 4 de 5.
-  - Por ejemplo, «¿Qué hago si el aceite está muy caliente?» da «No lo sé» (similitud 0,28).
+- **Ejemplos** (comprobados el 29/10/2026):
+  - "Al arrancar, cuánto tiempo es normal que esté cargando el compresor sin parar?" → F4 primera, sin aviso (0,45);
+  - "¿Por qué el compresor no para de cargar?" → F1 y F7 empatadas, sin aviso (0,51);
+  - "La válvula dice que está cargando pero el motor no chupa corriente, qué miro?" → F5 primera, que es la correcta, pero con aviso (0,42);
+  - "¿Qué hago si el aceite está muy caliente?" → F3 primera, con aviso (0,26).
+- **Límites conocidos** (notebooks 06 y 07, con 58 preguntas de operario):
+  - **el aviso sale a menudo:** en 14 de las 20 preguntas de prueba con respuesta, aunque las 20 tienen una ficha correcta entre las tres primeras;
+  - sin aviso, en las preguntas con respuesta siempre hay una ficha correcta entre las tres, pero también pasan el umbral 2 de las 13 preguntas sin respuesta (la correa del compresor y el magnetotérmico);
+  - de cada ficha se enseña la frase más parecida a la pregunta, que no siempre es la más útil;
+  - si la pregunta dice lo mismo con otras palabras que la ficha, no la encuentra: por ejemplo, "todas las señales se pusieron a 0" no da F6, la del registro congelado.
+
+**La captura de arriba es anterior a este cambio:** enseña el "No lo sé" antiguo.
 
 ---
 

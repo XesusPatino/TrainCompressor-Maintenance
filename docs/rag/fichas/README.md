@@ -31,7 +31,7 @@ Y cinco secciones, en este orden, cada una con viñetas (`- `):
 | F2 | Fuga de aire en la tubería de los consumidores | avería |
 | F3 | Fuga de aceite del compresor | avería |
 | F4 | Arranque tras una parada | no avería |
-| F5 | «En carga» con el motor parado | no avería |
+| F5 | "En carga" con el motor parado | no avería |
 | F6 | Registro congelado | no avería |
 | F7 | Carga casi permanente sin firma de avería | sin explicar |
 | F8 | Qué significa cada señal | glosario |
