@@ -79,7 +79,7 @@ Contados sobre las **21 ventanas**, no sobre episodios:
 3. **Resuelve dos discrepancias entre fuentes:**
    - *Fin de la ventana UCI #2*: la tabla la parte en #12 (hasta 23:59) y #13 (hasta 06:00). SAC '24 recogió probablemente solo la #12. Queda confirmado el 30/05 06:00 de UCI.
    - *Severidad de UCI #4*: también media aquí (#20), igual que en SAC '24. UCI es la única fuente que la marca como alta.
-4. **Da un punto de comparación publicado** con el mismo protocolo de evaluación por intervalo.
+4. **Da una referencia publicada** con el mismo protocolo de evaluación por intervalo. Se cita como contexto: con las diferencias de la última cautela, no se compara directamente con los resultados del proyecto.
 5. **Confirma que no todos los fallos son fugas de aire.** Eso matiza el planteamiento binario "fuga / normal".
 6. **Ideas de diseño aprovechables:** el filtro paso bajo equivale a nuestra política de alarma (`merge_gap_minutes`, `min_duration_minutes`), y el reentrenamiento semanal deslizante es un protocolo razonable para el Isolation Forest.
 
@@ -88,24 +88,7 @@ Contados sobre las **21 ventanas**, no sobre episodios:
 - **El tipo de fallo no viene desglosado.** Ni siquiera se puede deducir de qué modelo detecta cada ventana: el SAE analógico, que según los autores ve las fugas, **no** detecta #12-#13, y esas ventanas son la fuga de aire UCI #2.
 - **Solo cubre abril-julio.** En febrero, marzo y agosto la etiqueta sigue siendo incompleta. Por eso `EXPERT_COVERAGE` restringe la evaluación a ese periodo.
 - **No hay hora de intervención** para las 17 ventanas que no están en UCI. La antelación respecto al mantenimiento, que es lo que pide la operadora, solo se puede medir en las cuatro de UCI. En las demás solo se puede medir respecto al inicio de la ventana.
-- **La comparación con la Tabla IV es orientativa.** Ellos usan reentrenamiento semanal, datos a 1 Hz, otra política de alarma y un periodo que empieza en marzo.
-
-## Resultado en este repositorio (`experiments/03_ventanas_experto.py`)
-
-Reglas de umbral de la línea base, evaluadas contra ambas etiquetas en abril-julio:
-
-| Regla | vs UCI (4) | vs Experto (16 episodios) | vs Experto (21 ventanas) | Falsas/mes (experto) |
-|---|---|---|---|---|
-| `racha_carga >= 60` | 4/4 · P 0,36 | 7/16 · P 0,64 | 11/21 | 0,98 |
-| `pct_carga_60min >= 50` | 4/4 · P 0,17 | **15/16 · P 0,62** | **20/21 · P 0,69** | **2,21** |
-| desviación bidireccional >= 4 | 4/4 · P 0,13 | 13/16 · P 0,43 | 18/21 | 4,18 |
-
-- Cifras tras las dos correcciones de `src/data/features.py`: caídas del bloque digital y tope de historia de las ventanas (`MAX_MIN_PERIODS`), que recupera el episodio del 17 de julio.
-- Con `pct_carga_60min >= 50`, **11 de las 20 "falsas alarmas" frente a UCI eran fallos que el experto sí registró**. La precisión pasa de 0,17 (contra UCI) a 0,62 (contra el experto).
-- Sobre las 21 ventanas, esa regla simple (20/21, F1 ≈ 0,80) supera al SAE del paper (10/21, F1 0,62) y queda por debajo del LSTM-AE de SAC '24 (21/21, F1 0,97). Aplican las cautelas de comparabilidad de arriba.
-- `racha_carga` no detecta **ninguno** de los 8 episodios cortos: necesita 60 minutos seguidos en carga, y la mayoría duran menos.
-- El episodio 16 (17 jul, 60 min) solo lo detecta `pct_carga_60min`, y solo desde la corrección `MAX_MIN_PERIODS`: antes no llegaba a la tabla de variables.
-- Las reglas detectan entre 0,2 y 1,4 h **después** del inicio de la ventana: es detección temprana, no predicción. En los episodios de 20-60 minutos eso deja poco margen para el requisito de dos horas.
+- **La Tabla IV no es comparable directamente con este proyecto.** Ellos usan reentrenamiento semanal, datos a 1 Hz, otra política de alarma y un periodo que empieza en marzo.
 
 ## Dónde se usa
 
@@ -115,7 +98,6 @@ Reglas de umbral de la línea base, evaluadas contra ambas etiquetas en abril-ju
 | `src/data/loader.py` | `label_failures(data, EXPERT_FAILURE_WINDOWS)`, `merge_contiguous_windows()` |
 | `sql/02_datos_maestros.sql` | 21 filas con `origen = 'informe_experto'` |
 | `sql/03_vistas.sql` | columna `failure_expert` de `vw_TelemetriaEtiquetada` |
-| `experiments/03_ventanas_experto.py` | re-evaluación de la línea base |
 
 ## Licencia del PDF
 

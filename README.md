@@ -67,7 +67,7 @@ Hay un contrasentido que conviene señalar, porque es fácil equivocarse: los **
 
 **La etiqueta está incompleta.** Hay al menos cinco días con carga casi permanente, indistinguible de la de las incidencias documentadas, que no aparecen en ningún parte de mantenimiento. Los partes registran las averías que alguien documentó, no todas las que ocurrieron: la precisión medida será una cota inferior de la real.
 
-**Y el informe del experto lo confirma.** Davari et al. (*DSAA 2021*) publican los 21 fallos que registró el experto de la operadora entre abril y julio. De los cinco días sospechosos, los tres que caen en ese periodo (12 abr, 13 may y 20 may) están en su lista. Evaluada contra esa etiqueta, una simple regla de umbral sobre el % de tiempo en carga detecta 15 de 16 episodios, y su precisión pasa de 0,17 a 0,62: más de la mitad de sus «falsas alarmas» eran averías reales ([`experiments/03_ventanas_experto.py`](experiments/03_ventanas_experto.py)).
+**Y el informe del experto lo confirma.** Davari et al. (*DSAA 2021*) publican los 21 fallos que registró el experto de la operadora entre abril y julio. De los cinco días sospechosos, los tres que caen en ese periodo (12 abr, 13 may y 20 may) están en su lista.
 
 **Hay dos firmas de avería, no una** ([`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb), parte 3). En los 13 episodios de abril a junio, `DV_pressure` sube con el compresor en carga, compatible con aire escapando por la descarga de las torres secadoras; en los 3 de julio, `TP3` cae y salta el presostato de baja, compatible con una pérdida aguas abajo. La lectura física es una hipótesis: ninguna fuente da el componente de cada avería. Todos los episodios de entrenamiento son del primer tipo, y la evaluación incluye los del segundo.
 
@@ -140,7 +140,6 @@ TFM_IA/
 │   ├── xai/             explicabilidad (SHAP)
 │   └── rag/             asistente: fichas, preprocesado (spaCy), buscadores, alarmas y respuesta
 ├── notebooks/           uno por fase: 01 EDA · 02 variables · 03 supervisado · 04 anomalías · 05 SHAP · 06 buscadores · 07 asistente
-├── experiments/         pruebas independientes con su veredicto, fuera del pipeline
 ├── sql/                 esquema de SQL Server
 ├── api/                 FastAPI: /predict, /explain, /prescribe (la lógica, en src/sistema.py)
 ├── dashboard/           Streamlit: app.py, que solo habla con la API
