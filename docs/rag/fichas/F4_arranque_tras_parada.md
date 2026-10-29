@@ -7,23 +7,22 @@ senales: DV_eletric, Motor_current, TP3, Reservoirs
 
 ## Qué es
 
-- Al arrancar tras una parada, el compresor trabaja sin parar hasta recargar los depósitos. En los arranques normales tras más de una hora parado, esa primera carga continua dura 4 minutos de mediana y 10 en el percentil 90. [NB03]
-- Un arranque normal no es una avería, pero una avería puede empezar en un arranque: el 17 de julio el tren volvió a funcionar ya averiado, y ese arranque es un episodio del informe del experto. [NB03] [DSAA21]
+- Al volver a funcionar tras una parada, el compresor puede pasar buena parte de sus primeros minutos en carga: en junio-julio, en sus primeros 15 minutos, los arranques normales estuvieron en carga un 13 % del tiempo de mediana y un 60 % en el percentil 90. [NB04]
+- Un arranque normal no es una avería, pero una avería puede empezar en un arranque: el 17 de julio el tren volvió a funcionar ya averiado, y ese arranque es un episodio del informe del experto. [NB04] [DSAA21]
 
 ## Cómo se ve en las señales
 
-- La alarma salta en los primeros minutos de un tramo de registro, con el ciclo de trabajo como motivo principal. [NB04] [NB05]
-- Al empezar un tramo, las variables de ciclo de una hora solo tienen 15 minutos de historia y el primer ciclo no cuenta como arranque, así que un arranque normal puede parecer carga continua. [NB05]
-- El arranque averiado del 17 de julio tuvo 55 minutos seguidos en carga, frente a 4 de mediana y 10 en el percentil 90 de los arranques normales. [NB03]
+- La alarma salta en la primera hora de un tramo de registro. [NB04]
+- En sus primeros 15 minutos, el arranque averiado del 17 de julio estuvo en carga el 100 % del tiempo, algo que solo hizo el 1 % de los arranques normales. [NB04]
 
 ## Qué comprobar
 
-- Cuánto dura la carga continua desde el arranque: en los arranques normales no pasa de unos 10 minutos, y una carga mucho más larga, como los 55 minutos del 17 de julio, hay que tratarla como una posible avería. [NB03]
+- Cuánto sigue el compresor en carga después de arrancar: si en los primeros 15 minutos no ha dejado de cargar, no se comporta como un arranque normal, y hay que tratarlo como una posible avería, como la del 17 de julio. [NB04]
 
 ## Gravedad
 
 - Baja si la carga continua dura lo habitual: 27 de las 31 falsas alarmas del detector no supervisado fueron arranques normales, sin ninguna avería registrada. [NB04] [DSAA21]
-- El modelo supervisado no dio ninguna falsa alarma en arranques: en los arranques normales, su probabilidad tiene mediana 0 y no pasa de 0,16. [NB05]
+- El modelo supervisado no dio ninguna alarma en arranques normales: su única alarma fuera de los episodios del experto, el 8 de junio, fue la avería UCI #3 sin reparar. [NB03]
 
 ## Casos documentados
 

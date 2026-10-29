@@ -13,6 +13,7 @@ senales: TP2, TP3, H1, DV_pressure, Reservoirs, Motor_current, Oil_temperature, 
 ## Cómo se ve en las señales
 
 - Las siete señales analógicas (presiones, corriente del motor y temperatura del aceite) repiten exactamente el mismo valor en 30 lecturas seguidas o más. Con datos reales, nunca se repite más de una lectura seguida. [NB01]
+- Una de cada cinco lecturas de un tramo congelado llega con las ocho señales digitales a cero a la vez, y en MetroPT-3 todas las lecturas así (10.226) están dentro de esos tramos. [NB01]
 - La lectura repetida puede ser cualquiera: el compresor parado, en vacío, en carga o incluso una imposible, con la válvula de salida en carga y el compresor sin admisión. [NB01]
 
 ## Qué comprobar

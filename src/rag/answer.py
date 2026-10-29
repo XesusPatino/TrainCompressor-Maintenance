@@ -24,7 +24,7 @@ from src.rag.preprocess import limpiar
 
 # Umbral de "no lo sé" de TF-IDF, elegido con las preguntas impares de
 # `docs/rag/evaluacion/preguntas_autor.md`:
-UMBRAL_NO_LO_SE = 0.36
+UMBRAL_NO_LO_SE = 0.44
 
 # Fichas que se enseñan ante una pregunta: 
 FICHAS_POR_PREGUNTA = 3

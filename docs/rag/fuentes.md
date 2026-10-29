@@ -33,8 +33,8 @@ No se ha tratado como dominio público cuando el documento no lo dice.
 | `UCI-DD` | `docs/Data Description_Metro.pdf` (UCI) | Función de cada señal de MetroPT-3 y los 4 partes de avería. |
 | `DSAA21` | `docs/papers/davari2021_dsaa.md` | Las 21 ventanas del experto. |
 | `NB01` | `notebooks/01_eda.ipynb` | Análisis exploratorio. |
-| `NB03` | `notebooks/03_modelo_supervisado.ipynb` | Falsas alarmas con el motor parado.|
-| `NB04` | `notebooks/04_isolation_forest.ipynb` | Falsas alarmas de arranque. |
-| `NB05` | `notebooks/05_shap.ipynb` | Motivos de cada alarma por señal física. |
+| `NB03` | `notebooks/03_modelo_supervisado.ipynb` | Resultado del modelo supervisado: su única falsa alarma es la avería UCI #3 sin reparar. |
+| `NB04` | `notebooks/04_isolation_forest.ipynb` | Falsas alarmas de arranque y la carga en los primeros minutos tras arrancar. |
+| `NB05` | `notebooks/05_shap.ipynb` | Motivos de cada alarma por señal física, y por qué el modelo no dispara con el motor parado. |
 | `CFG` | `src/config.py` | Zonas grises (`UNLABELED_ANOMALIES`) con su motivo. |
 

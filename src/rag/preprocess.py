@@ -30,10 +30,11 @@ EXPRESIONES = {
     # Fechas y horas (23/03/2022, 15:00): son números, pero spaCy no las reconoce así.
     r"\b\d{1,4}(?:[/:]\d{1,4})+\b": "",
     # «No para», «no deja de trabajar»: spaCy quitaría «para» y «no».
-    r"\bno (para|paraba|paró|deja de (trabajar|comprimir|funcionar))\b": "carga continua",
+    r"\bno (para|paraba|paró|deja) de (trabajar|cargar|comprimir|funcionar)\b": "carga continua",
+    r"\bno (para|paraba|paró)\b(?! de )": "carga continua",
     r"\bsin parar\b": "carga continua",
     # El presostato de baja es la señal LPS.
-    r"\bpresostato de baja( presi[oó]n)?\b": "LPS",
+    r"\bpresostato de baja( presi[oó]n)?\b( \(LPS\))?": "LPS",
     # Las dos firmas de avería del proyecto: sin unirlas, la «A» se quitaría como preposición y «firma A» quedaría en «firma».
     r"\bfirma ([AB])\b": r"firma_\1",
 }

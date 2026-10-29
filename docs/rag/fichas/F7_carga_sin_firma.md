@@ -22,9 +22,9 @@ senales: DV_eletric, Motor_current, DV_pressure, TP3, LPS, Oil_temperature
 
 ## Gravedad
 
-- Sin determinar: puede ser el principio de una avería o una demanda de aire mayor de lo habitual. [NB01]
+- Sin determinar: puede ser el principio de una avería. [NB01]
 
 ## Casos documentados
 
 - Los dos periodos que se tenían por casos de esta ficha, del 20 al 21 de abril y del 22 al 25 de junio, eran tramos congelados del registro (F6), no carga real. [NB01]
-- Los días 12 y 29 de marzo, con carga casi permanente, caen fuera del periodo que cubre el informe del experto: no se sabe si fueron averías. [NB01] [DSAA21]
+- Dos días de marzo con carga casi permanente caen fuera del periodo que cubre el informe del experto: no se sabe si fueron averías. [NB01] [DSAA21]
