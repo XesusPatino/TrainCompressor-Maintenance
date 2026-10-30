@@ -21,11 +21,10 @@
 11. [Por qué ha saltado](#11-por-qué-ha-saltado)
 12. [Pregunta al asistente](#12-pregunta-al-asistente)
 13. [La decisión del operario: qué se guarda y cómo deshacerla](#13-la-decisión-del-operario-qué-se-guarda-y-cómo-deshacerla)
-14. [Un recorrido de diez minutos, para la defensa](#14-un-recorrido-de-diez-minutos-para-la-defensa)
+14. [Recorrido de diez minutos](#14-un-recorrido-de-diez-minutos-para-la-defensa)
 15. [Cómo funciona por dentro](#15-cómo-funciona-por-dentro)
-16. [Limitaciones que conviene conocer](#16-limitaciones-que-conviene-conocer)
-17. [Problemas frecuentes](#17-problemas-frecuentes)
-18. [Glosario](#18-glosario)
+16. [Problemas frecuentes](#17-problemas-frecuentes)
+17. [Glosario](#18-glosario)
 
 ---
 
@@ -375,19 +374,19 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 
 ![Por qué ha saltado](img/dashboard/panel_por_que.png)
 
-**Son los motivos del modelo, calculados con SHAP.** Solo hay algo que explicar si hay una alarma o si el minuto supera el umbral.
+**Son los motivos del modelo, calculados con SHAP** (cuando hay alarma).
 
-- **Motivos de la alarma.** La media de SHAP en los **15 primeros minutos** de la alarma. Quedan fijos una vez confirmada, y son los mismos que usa el asistente.
-- **Motivos de este minuto.** Los del último minuto con datos, leídos de la base, donde los dejó la reproducción. Solo existen si ese minuto supera el umbral; si no, lo dice.
+- **Motivos de la alarma.** La media de SHAP en los **15 primeros minutos** de la alarma.
+- **Motivos de este minuto.** Los del último minuto con datos.
 
 **Cómo leer las barras:**
 - **Cada barra es una parte física de la máquina:** ciclo de trabajo, corriente del motor, `DV_pressure`, `TP2`, temperatura del aceite, `H1`, `TP3`/`Reservoirs`, `LPS` y otras digitales. Debajo de cada nombre va la variable concreta que más pesa y su valor, por ejemplo `pct_carga_15min = 100,00`.
-- **El número** ("71 %") es la parte de todo lo que empuja hacia la alarma que aporta esa señal física. No es una probabilidad: SHAP explica la salida interna del modelo (el logit), que no se entiende bien, y por eso se enseña cómo se reparte el empuje.
-- **Solo salen las partes que empujan hacia la alarma,** como mucho tres, y cada una con al menos el 10 % del empuje. Las que frenan no salen.
+- **El número** ("71 %") es la parte de todo lo que empuja hacia la alarma que aporta esa señal física. 
+- **Solo salen las partes que empujan hacia la alarma,** como mucho tres, y cada una con al menos el 10 % del empuje.
 
 **Qué se ve según la firma:**
 - **Firma A:** ciclo de trabajo + `DV_pressure` (+ aceite o `TP3`).
-- **Firma B:** ciclo de trabajo + corriente (+ aceite o `TP3`). `DV_pressure` no sale porque **resta**: el modelo aprendió averías de firma A. La firma B la detecta sin entenderla, y es el hallazgo principal de SHAP (notebook 05).
+- **Firma B:** ciclo de trabajo + corriente (+ aceite o `TP3`). 
 
 ---
 
@@ -395,31 +394,24 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 
 ![Pregunta al asistente](img/dashboard/panel_preguntar.png)
 
-**Un chat para preguntas escritas del operario.** Escribe la pregunta y pulsa Enter o la flecha.
+**Un chat para preguntas escritas del operario.**
 
-**Cómo responde** (desde el 29/10/2026):
-- busca en las **98 frases de las 8 fichas** con **TF-IDF**, una técnica del temario de PLN;
-- enseña siempre **las tres fichas más parecidas**, de la más a la menos parecida, cada una con su similitud (de 0 a 1), su frase más parecida a la pregunta y sus fuentes;
-- **si la más parecida llega a 0,44 de similitud**, las presenta como "Fichas compatibles, de más a menos parecida";
-- **si no llega**, sale antes un aviso: "No encuentro una ficha que encaje claramente con la pregunta (similitud…, por debajo de 0,44). Lo más parecido es esto; compruébalo antes de usarlo";
-- **solo responde "No lo sé"** si ninguna ficha comparte ninguna palabra con la pregunta.
+**Cómo responde**:
+- Busca en las **98 frases de las 8 fichas** con **TF-IDF**.
+- Enseña siempre **las tres fichas más parecidas**, de la más a la menos parecida.
+- **Si la más parecida llega a 0,44 de similitud**, las presenta como "Fichas compatibles, de más a menos parecida".
+- **Si no llega**, sale antes un aviso con otras opciones.
+- **Solo responde "No lo sé"** si ninguna ficha comparte ninguna palabra con la pregunta.
 
-Hasta el 29/10 respondía "No lo sé" a todo lo que no llegaba al umbral, y se callaba en muchas preguntas que sí tenían su ficha entre las tres primeras.
-
-**No es un chatbot:** no redacta nada, solo elige frases de las fichas. Responde lo mismo a la misma pregunta. **Se ven las tres últimas preguntas**, y el historial se borra al recargar la página.
+No redacta nada, solo elige frases de las fichas. Responde lo mismo a la misma pregunta. 
 
 **Consejos para preguntar:**
 - **Funcionan mejor las preguntas con palabras de las fichas:** fuga, purgas, secador, torres, tubería, presión, `LPS`, `TP3`, arranque, aceite, corriente, carga…
-- **Ejemplos** (comprobados el 29/10/2026):
+- **Ejemplos**:
   - "Al arrancar, cuánto tiempo es normal que esté cargando el compresor sin parar?" → F4 primera, sin aviso (0,45);
   - "¿Por qué el compresor no para de cargar?" → F1 y F7 empatadas, sin aviso (0,51);
   - "La válvula dice que está cargando pero el motor no chupa corriente, qué miro?" → F5 primera, que es la correcta, pero con aviso (0,42);
   - "¿Qué hago si el aceite está muy caliente?" → F3 primera, con aviso (0,26).
-- **Límites conocidos** (notebooks 06 y 07, con 58 preguntas de operario):
-  - **el aviso sale a menudo:** en 14 de las 20 preguntas de prueba con respuesta, aunque las 20 tienen una ficha correcta entre las tres primeras;
-  - sin aviso, en las preguntas con respuesta siempre hay una ficha correcta entre las tres, pero también pasan el umbral 2 de las 13 preguntas sin respuesta (la correa del compresor y el magnetotérmico);
-  - de cada ficha se enseña la frase más parecida a la pregunta, que no siempre es la más útil;
-  - si la pregunta dice lo mismo con otras palabras que la ficha, no la encuentra: por ejemplo, "todas las señales se pusieron a 0" no da F6, la del registro congelado.
 
 *En la captura, una pregunta con confianza alta (la del arranque) y otra con confianza baja (la de la válvula).*
 
@@ -427,180 +419,142 @@ Hasta el 29/10 respondía "No lo sé" a todo lo que no llegaba al umbral, y se c
 
 ## 13. La decisión del operario: qué se guarda y cómo deshacerla
 
-**Cuándo se puede decidir.** Los botones solo aparecen con una **alarma activa**, y la decisión es sobre esa alarma. Hay **una decisión por alarma**: si pulsas el otro botón, se cambia la misma, no se añade otra.
+**Cuándo se puede decidir.** Los botones solo aparecen con una **alarma activa** y hay **una decisión por alarma**.
 
 **Qué se guarda.** Una fila en la tabla `Historico_Incidencias` de SQL Server, con `origen = 'confirmacion_operario'` y `confirmada_por = 'operario (dashboard)'`:
 
 | Campo | Avería confirmada | Falsa alarma |
 |---|---|---|
-| `fecha_inicio`, `fecha_fin` | Primer y último minuto de la alarma sobre el umbral | Igual |
+| `fecha_inicio`, `fecha_fin` | Primer y último minuto de la alarma sobre el umbral. | Igual |
 | `confirmada` | 1 | 0 |
-| `tipo_fallo` | El patrón ("firma A", "firma B"…) | `falsa_alarma` |
-| `severidad` | La gravedad de la ficha principal: alta o baja. Si es "sin determinar", media, porque la tabla solo admite baja, media o alta | baja |
-| `descripcion` | "Avería confirmada por el operario desde el dashboard…", con el patrón y las fichas | "Falsa alarma, según el operario…" |
-| `prediccion_id` | La predicción del primer minuto de la alarma | Igual |
-| `fecha_registro` | Cuándo pulsaste el botón. Es **hora real, no la del reloj simulado, y en UTC**: dos horas menos que en España en verano | Igual |
+| `tipo_fallo` | El patrón ("firma A", "firma B"…). | `falsa_alarma` |
+| `severidad` | La gravedad de la ficha principal: alta o baja. Si es "sin determinar", media. | baja |
+| `descripcion` | "Avería confirmada por el operario desde el dashboard…". | "Falsa alarma, según el operario…" |
+| `prediccion_id` | La predicción del primer minuto de la alarma. | Igual |
+| `fecha_registro` | Cuándo pulsaste el botón. Es **hora en UTC**. | Igual |
 
-**Para qué sirve.** **Una avería confirmada entra en la etiqueta de avería** (`failure`) de la vista `vw_TelemetriaEtiquetada`, junto a los partes de UCI. Es el **bucle de retroalimentación** de la arquitectura. Ojo: XGBoost se entrenó con la etiqueta del experto (`failure_expert`) y leyendo el CSV, así que un reentrenamiento tendría que juntar las dos etiquetas. Hoy no se reentrena nada. Una falsa alarma queda registrada, pero no entra en ninguna etiqueta.
+**Para qué sirve.** **Una avería confirmada entra en la etiqueta de avería** (`failure`) de la vista `vw_TelemetriaEtiquetada`, junto a los partes de UCI. 
 
-**Tres cosas a tener en cuenta:**
-- **Las decisiones son reales, no simuladas.** Se ven en la tabla de alarmas sea cual sea el minuto del reloj, siempre que esa alarma ya haya pasado.
-- **Sobreviven a repetir la reproducción** (`src.models.replay`), que vuelve a enganchar cada decisión con su predicción.
-- **Se pierden si se reconstruye la base** con `src.data.ingest_sql`: son el único dato de la base que no se regenera.
+Es el posible **bucle de retroalimentación** de la arquitectura, que tenemos planteado para la mejora a futuro, hoy en día no se reentrena. 
 
 **Para verlas en SSMS:**
 
 ```sql
-SELECT incidencia_id, fecha_inicio, fecha_fin, tipo_fallo, severidad, confirmada,
-       descripcion, fecha_registro
+SELECT incidencia_id, fecha_inicio, fecha_fin, tipo_fallo, severidad, confirmada, descripcion, fecha_registro
 FROM dbo.Historico_Incidencias
 WHERE origen = N'confirmacion_operario'
 ORDER BY fecha_inicio;
 ```
 
-**Para borrarlas todas**, por ejemplo después de hacer pruebas:
+**Para borrarlas todas**:
 
 ```sql
 DELETE FROM dbo.Historico_Incidencias
 WHERE origen = N'confirmacion_operario';
 ```
 
-No se puede deshacer. Después, vacía la caché del dashboard (menú ⋮ → *Clear cache*) o recarga la página para que deje de enseñarlas.
-
 ---
 
-## 14. Un recorrido de diez minutos, para la defensa
+## 14. Recorrido de diez minutos
 
 1. **Presentar la pantalla** (1 min). Abre http://localhost:8501, que empieza el 5 de junio a las 09:45. Recorre las zonas: estado, alarmas, reloj, esquema, gráficas y asistente.
+
 2. **Ver saltar una alarma** (2 min). Pulsa **Reproducir** a 1 min/s:
    - **09:54:** las torres se ponen en naranja (`DV_pressure` a 2,3 bar);
    - **09:55:** la probabilidad pasa el umbral (0,31) y la franja pasa a "AVISO";
    - **10:10:** "ALARMA · firma A", las torres en rojo y la alarma en la tabla.
+  
+  Pulsa **Pausa**.
 
-   Pulsa **Pausa**.
 3. **Qué hacer y por qué** (2 min).
    - **Qué hacer:** compatible con F1 (purgas del secador) y qué comprobar, con sus fuentes.
    - **Por qué:** ciclo de trabajo + `DV_pressure`.
    - Explica que el asistente **no inventa nada**: cada frase es de una ficha, con su fuente.
+
 4. **La "falsa" alarma** (1 min). Momento **8 jun · sin reparar**: el mismo perfil de firma A, porque la avería seguía sin reparar.
+
 5. **La firma B** (2 min).
    - Momento **15 jul · sin firma**: al confirmarse, solo el compresor en naranja.
    - Momento **15 jul · firma B**: tubería en rojo, luz de `LPS` encendida y `TP3` cayendo en la gráfica.
    - En "Por qué", `DV_pressure` ya no aparece: el modelo aprendió la firma A.
-6. **La firma B, detectada sin entenderla** (1 min). Momento **17 jul · arranque averiado**: el modelo lo detecta (0,88 a las 05:20), pero en "Por qué" no sale `DV_pressure`, que resta, sino el ciclo de trabajo, `TP3` y la corriente. Es el argumento para reentrenar con la firma B.
-7. **Cerrar el bucle** (1 min). En una alarma activa, pulsa **Confirmar avería**: aparece en la tabla y queda en la base.
-8. **Una pregunta escrita.** Por ejemplo, "¿Por qué el compresor no para de cargar?", y otra fuera de alcance, como "Qué hago si no cierran las puertas del tren?", para enseñar el aviso de confianza baja.
 
-**Consejo:** abre antes cada momento en una pestaña con `?momento=` ([sección 2](#abrir-directamente-en-un-minuto-concreto)). Y si pruebas los botones antes de la defensa, borra las decisiones de prueba ([sección 13](#13-la-decisión-del-operario-qué-se-guarda-y-cómo-deshacerla)).
+6. **La firma B, detectada sin entenderla** (1 min). Momento **17 jul · arranque averiado**: el modelo lo detecta (0,88 a las 05:20), pero en "Por qué" no sale `DV_pressure`, que resta, sino el ciclo de trabajo, `TP3` y la corriente. Es el argumento para reentrenar con la firma B.
+
+7. **Cerrar el bucle** (1 min). En una alarma activa, pulsa **Confirmar avería**: aparece en la tabla y queda en la base.
+
+8. **Una pregunta escrita.** Por ejemplo, "¿Por qué el compresor no para de cargar?", y otra fuera de alcance, como "Qué hago si no cierran las puertas del tren?", para enseñar el aviso de confianza baja.
 
 ---
 
 ## 15. Cómo funciona por dentro
 
 ```
-Navegador ──► Dashboard (Streamlit)      ──HTTP──► API (FastAPI)             ──► SQL Server
-             dashboard/app.py                      api/main.py                    TFM_MetroPT
-             dashboard/esquema.py                  src/sistema.py
-             localhost:8501                        127.0.0.1:8000
+Navegador   ──► Dashboard (Streamlit)    ──HTTP──► API (FastAPI)      ──► SQL Server
+                dashboard/app.py                   api/main.py            TFM_MetroPT
+                dashboard/esquema.py               src/sistema.py
+                localhost:8501                     127.0.0.1:8000
 ```
 
 **Qué pide cada zona a la API:**
 
 | Zona | Petición | Qué devuelve |
 |---|---|---|
-| Pie de página y referencias de las gráficas | `GET /` | Modelo activo, periodo, política de alarma, fichas y umbrales físicos (1,9 y 4,7 A, 7 bar, 0,5 bar y 50 %) |
-| Cabecera, esquema y tarjetas | `GET /predict?momento=` | Probabilidad del último minuto con datos, alarma activa con su patrón, fichas y decisión, el estado de cada pieza y el aviso de registro congelado |
-| Tabla de alarmas y zonas sombreadas | `GET /alarmas?momento=` | Las alarmas hasta ese minuto, con su duración, probabilidad máxima, diagnóstico y decisión |
-| Gráficas | `GET /serie?desde=&hasta=` | Las 15 señales, `pct_carga_60min` y la probabilidad, minuto a minuto (como mucho 7 días) |
-| Qué hacer | `GET /prescribe?momento=` | La respuesta del asistente a la alarma activa |
-| Por qué ha saltado | `GET /explain?momento=` | Motivos SHAP de la alarma y del minuto |
-| Pregunta al asistente | `POST /prescribe` | La respuesta a la pregunta escrita |
-| Botones de decisión | `POST /confirmar` | Guarda la decisión y la devuelve |
-
-La API tiene su propia documentación, donde se puede probar cada petición: http://localhost:8000/docs.
-
-**Detalles técnicos:**
-- **Reloj simulado.** Todas las peticiones llevan el minuto de 2020. La API usa solo los datos hasta ese minuto.
-- **Reproducción.** La parte que depende del reloj es un fragmento de Streamlit que se redibuja solo, una vez por segundo. Reproducir o pausar redibuja la página entera, porque ese intervalo se fija al crear el fragmento.
-- **Caché.** El dashboard guarda las respuestas de la API durante una hora (hasta 5.000): volver a un minuto ya visto es inmediato. Se vacía sola al guardar una decisión.
-- **La API carga al arrancar** el modelo, la tabla de variables, las predicciones y las fichas: por eso tarda unos 25 segundos. **Si se repite la reproducción, hay que reiniciar la API.**
-- **La lógica de los colores** está en la API (`src/sistema.py`: `equipo()`, `FICHA_EN_PIEZA`, `gravedad()`), no en el dashboard.
-- **El esquema** se dibuja en SVG (`dashboard/esquema.py`, sin Streamlit) y se inserta como imagen, porque `st.html` filtra el SVG por seguridad.
-- **Configuración:**
-  - `.streamlit/config.toml`: tema oscuro, sin estadísticas de uso, solo en el portátil y sin abrir el navegador al arrancar;
-  - `src/config.py`: la dirección de la API, `API_URL`, que se puede cambiar con la variable de entorno `TFM_API_URL`;
-  - `src/viz.py`: los colores de las señales, los mismos que en las figuras de la memoria.
+| Pie de página y referencias | `GET /` | Modelo activo, periodo, política de alarma, fichas y umbrales físicos. |
+| Cabecera, esquema y tarjetas | `GET /predict?momento=` | Probabilidad del último minuto con datos, alarma activa con su patrón, fichas y decisión, el estado de cada pieza y el aviso de registro congelado. |
+| Tabla de alarmas y zonas sombreadas | `GET /alarmas?momento=` | Las alarmas hasta ese minuto, con su duración, probabilidad máxima, diagnóstico y decisión. |
+| Gráficas | `GET /serie?desde=&hasta=` | Las 15 señales, `pct_carga_60min` y la probabilidad, minuto a minuto. |
+| Qué hacer | `GET /prescribe?momento=` | La respuesta del asistente a la alarma activa. |
+| Por qué ha saltado | `GET /explain?momento=` | Motivos SHAP de la alarma y del minuto. |
+| Pregunta al asistente | `POST /prescribe` | La respuesta a la pregunta escrita. |
+| Botones de decisión | `POST /confirmar` | Guarda la decisión y la devuelve. |
 
 ---
 
-## 16. Limitaciones que conviene conocer
-
-- **No es tiempo real:** son datos de 2020 reproducidos. En un sistema real, el mismo código correría cada minuto sobre la lectura nueva.
-- **Solo se ven las alarmas del XGBoost,** el detector del sistema. Las de la regla simple y las del Isolation Forest están en los notebooks, no aquí.
-- **El modelo no usa `LPS`, y `TP3` la usa como en la firma A**, porque en abril-mayo no hubo ninguna avería de firma B. Detecta las tres de julio por la carga y la corriente, sin entenderlas. El esquema sí enseña sus señales.
-- **La firma B tarda en verse:** el diagnóstico de una alarma puede cambiar mientras dura.
-- **El color de un minuto describe, no diagnostica:** el diagnóstico es el del asistente.
-- **Las recomendaciones de los manuales** (DOE, CAC) son de instalaciones industriales, no de trenes. También se avisa.
-- **Las preguntas escritas** se responden con TF-IDF, que depende de las palabras: una pregunta con palabras distintas de las de las fichas puede salir con confianza baja, o sin la ficha que toca entre las tres primeras.
-- **La reproducción va a saltos**, un paso por segundo, como corresponde a Streamlit. Una animación fluida exigiría programar un componente propio.
-- **No hay mapa del recorrido,** porque MetroPT-3 no tiene GPS. Queda como extra opcional, con el GPS del dataset MetroPT de 2022 y la posición marcada como ilustrativa.
-- **Sin usuarios ni contraseñas:** cualquiera que use el portátil puede confirmar alarmas.
-
----
-
-## 17. Problemas frecuentes
+## 16. Problemas frecuentes
 
 | Qué pasa | Por qué | Qué hacer |
 |---|---|---|
-| "No hay conexión con la API en http://127.0.0.1:8000" | La API no está arrancada, o todavía está arrancando | Arráncala (sección 2), espera a `Application startup complete` y recarga la página |
-| La página se queda en negro con "Stop" arriba | Se está calculando: la primera carga tarda unos segundos | Espera. Si pasa de un minuto, mira los errores en la ventana del dashboard |
-| La reproducción va muy lenta | La API está ocupada con otra cosa, o se ha cambiado `TFM_API_URL` a `localhost` (en Windows, `localhost` tarda 2 s por conexión) | Deja `TFM_API_URL` sin definir, o pon `http://127.0.0.1:8000` |
-| Después de repetir la reproducción se ven los datos de antes | La API carga las predicciones al arrancar, y el dashboard tiene caché | Reinicia la API y vacía la caché del dashboard (menú ⋮ → *Clear cache*), o reinícialo |
-| Una decisión borrada en SSMS sigue saliendo | Caché del dashboard | Menú ⋮ → *Clear cache*, o recarga |
-| No salen los botones de decisión | No hay ninguna alarma activa en ese minuto | Ve a un minuto con alarma (franja roja) |
-| Un error al abrir con `?momento=` | Minuto fuera del periodo o mal escrito | Usa `AAAA-MM-DDTHH:MM`, entre el 1 de junio y el 31 de julio de 2020 |
-| Aviso azul "Sin datos desde las…" | Hueco en el registro de 2020 | Normal: se enseña el último minuto con datos |
-| Franja gris "DATOS NO FIABLES" | El registro está congelado: repite la misma lectura | Normal: no son datos del compresor, y se enseña el último minuto con datos reales (ficha F6) |
-| Streamlit dice que el puerto 8501 está ocupado | Ya hay otro dashboard abierto | Ciérralo con `Ctrl + C`, o usa `--server.port 8502` |
-| La API no conecta con SQL Server | El servicio de SQL Server está parado, o se lanza desde la consola Bash de Claude Code | Arranca el servicio `SQL Server (SQLEXPRESS)` y lanza la API desde PowerShell |
+| "No hay conexión con la API en http://127.0.0.1:8000". | La API no está arrancada, o todavía está arrancando. | Arráncala, espera a `Application startup complete` y recarga la página. |
+| La página se queda en negro con "Stop" arriba. | Se está calculando: la primera carga tarda unos segundos. | Espera. Si pasa de un minuto, mira los errores en la ventana del dashboard. |
+| La reproducción va muy lenta. | La API está ocupada con otra cosa, o se ha cambiado `TFM_API_URL` a `localhost` (en Windows, `localhost` tarda 2 s por conexión). | Deja `TFM_API_URL` sin definir, o pon `http://127.0.0.1:8000`. |
+| Después de repetir la reproducción se ven los datos de antes. | La API carga las predicciones al arrancar, y el dashboard tiene caché. | Reinicia la API y vacía la caché del dashboard (menú ⋮ → *Clear cache*), o reinícialo. |
+| Una decisión borrada en SSMS sigue saliendo. | Caché del dashboard. | Menú ⋮ → *Clear cache*, o recarga. |
+| No salen los botones de decisión. | No hay ninguna alarma activa en ese minuto. | Ve a un minuto con alarma (franja roja). |
+| Un error al abrir con `?momento=`. | Minuto fuera del periodo o mal escrito. | Usa `AAAA-MM-DDTHH:MM`, entre el 1 de junio y el 31 de julio de 2020. |
+| Aviso azul "Sin datos desde las…". | Hueco en el registro de 2020. | Normal: se enseña el último minuto con datos. |
+| Franja gris "DATOS NO FIABLES". | El registro está congelado: repite la misma lectura. | Normal: no son datos del compresor, y se enseña el último minuto con datos reales (ficha F6). |
+| Streamlit dice que el puerto 8501 está ocupado. | Ya hay otro dashboard abierto. | Ciérralo con `Ctrl + C`, o usa `--server.port 8502`. |
+| La API no conecta con SQL Server. | El servicio de SQL Server está parado, o se lanza desde la consola Bash de Claude Code. | Arranca el servicio `SQL Server (SQLEXPRESS)` y lanza la API desde PowerShell. |
 
 ---
 
-## 18. Glosario
+## 17. Glosario
 
-- **APU:** unidad de producción de aire del tren: motor, compresor, separador, torres de secado y panel. Llena los depósitos, de donde toman el aire los frenos, la suspensión y las puertas.
-- **Carga / vacío:** el compresor está "en carga" cuando comprime aire (válvula `DV_eletric` activa) y "en vacío" o parado cuando no.
-  - **Normal:** pasa en torno al 13 % del tiempo en carga.
-  - **En una avería:** casi no para, del 62 al 100 % en carga.
+- **APU:** unidad de producción de aire del tren.
+- **Carga / vacío:** el compresor está "en carga" cuando comprime aire y "en vacío" o parado cuando no.
 - **Firma A:** avería con `DV_pressure` alta en carga, compatible con aire escapando por la descarga de las torres secadoras: ficha F1, la fuga por las purgas del secador.
 - **Firma B:** avería con `DV_pressure` normal, `TP3` bajando y `LPS` activo, compatible con una pérdida aguas abajo: ficha F2, la fuga en la tubería de los consumidores.
-- **Ficha:** página de la base de conocimiento del asistente (`docs/rag/fichas/`). Cada una tiene qué es, cómo se ve, qué comprobar y gravedad, con una fuente en cada frase. F1-F3 son averías; F4-F6, situaciones que no son avería; F7, la carga sin firma, y F8, el glosario de señales.
+- **Ficha:** página de la base de conocimiento del asistente (`docs/rag/fichas/`). Cada una tiene qué es, cómo se ve, qué comprobar y gravedad, con una fuente en cada frase.
 - **Gravedad:** lo que dice cada ficha de sí misma: "Alta" (F1, F2 y F3), "Baja" (F4, F5 y F6) o "Sin determinar" (F7).
-- **Patrón:** la clasificación de una alarma por sus señales (firma A, firma B, carga sin firma…). Elige las fichas.
+- **Patrón:** la clasificación de una alarma por sus señales (firma A, firma B, carga sin firma…).
 - **Alarma:** al menos 15 minutos sobre el umbral, juntando los minutos que están a menos de una hora entre sí.
 - **Aviso:** una señal fuera de lo normal, o la probabilidad sobre el umbral antes de que se confirme la alarma.
-- **Umbral:** 0,25. La probabilidad a partir de la cual un minuto cuenta para una alarma. Lo eligió la validación cruzada del notebook 03.
-- **XGBoost:** el modelo del sistema. En junio-julio detecta las 6 averías, también las 3 de firma B, con una sola "falsa alarma", que en realidad es una avería sin reparar.
-- **SHAP:** el método que reparte la predicción del modelo entre sus variables, agrupadas por parte física de la máquina. El dashboard lo enseña como "% del empuje hacia la alarma".
+- **Umbral:** 0,25. La probabilidad a partir de la cual un minuto cuenta para una alarma. 
+- **XGBoost:** el modelo del sistema. En junio-julio detecta las 6 averías, también las 3 de firma B.
+- **SHAP:** el método que reparte la predicción del modelo entre sus variables, se enseña como "% del empuje hacia la alarma".
 - **TF-IDF:** la técnica de PLN que compara la pregunta con las frases de las fichas por las palabras que comparten.
 - **Reloj simulado:** el minuto de 2020 que se está viendo. El sistema solo usa datos hasta ese minuto.
-- **Registro congelado:** tramo en el que el sistema de adquisición repite la misma lectura durante horas, como del 22 al 25 de junio. No son datos del compresor (ficha F6).
+- **Registro congelado:** tramo en el que el sistema de adquisición repite la misma lectura durante horas.
 - **UCI #3, UCI #4:** las averías de junio y julio documentadas en los partes de mantenimiento que publica UCI.
 - **Señales:**
-  - `Motor_current`: corriente del motor;
-  - `TP2`: presión en el compresor;
-  - `H1`: separador ciclónico;
-  - `DV_pressure`: caída de presión en las torres;
-  - `Reservoirs`: presión de los depósitos;
-  - `TP3`: presión del panel;
-  - `Oil_temperature`: temperatura del aceite;
-  - `DV_eletric`: válvula de salida del compresor, activa en carga;
+  - `Motor_current`: corriente del motor.
+  - `TP2`: presión en el compresor.
+  - `H1`: separador ciclónico.
+  - `DV_pressure`: caída de presión en las torres.
+  - `Reservoirs`: presión de los depósitos.
+  - `TP3`: presión del panel.
+  - `Oil_temperature`: temperatura del aceite.
+  - `DV_eletric`: válvula de salida del compresor, activa en carga.
   - `LPS`: presostato de baja, activo por debajo de 7 bar.
 
-  El significado oficial de las 15 señales está en `docs/Data Description_Metro.pdf` y en `src/config.py`.
-
 ---
-
-*Más detalle técnico, con las cifras y las decisiones:*
-- *`CLAUDE.md`, "Hechos verificados sobre la API" y "Hechos verificados sobre el dashboard";*
-- *la hoja de ruta, `docs/hoja-ruta-tfm.pdf`, fases 9 y 10.*
