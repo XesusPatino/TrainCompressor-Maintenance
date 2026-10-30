@@ -31,14 +31,14 @@ GO
 
 CREATE TABLE dbo.Equipos
 (
-    equipo_id           INT             IDENTITY(1,1) NOT NULL,
-    codigo              NVARCHAR(50)    NOT NULL,
-    descripcion         NVARCHAR(200)   NOT NULL,
-    tipo_equipo         NVARCHAR(50)    NOT NULL,
-    ubicacion           NVARCHAR(100)   NULL,
-    fabricante          NVARCHAR(100)   NULL,
-    fecha_alta          DATETIME2(0)    NOT NULL CONSTRAINT DF_Equipos_fecha_alta DEFAULT SYSUTCDATETIME(),
-    activo              BIT             NOT NULL CONSTRAINT DF_Equipos_activo DEFAULT 1,
+    equipo_id     INT             IDENTITY(1,1) NOT NULL,
+    codigo        NVARCHAR(50)    NOT NULL,
+    descripcion   NVARCHAR(200)   NOT NULL,
+    tipo_equipo   NVARCHAR(50)    NOT NULL,
+    ubicacion     NVARCHAR(100)   NULL,
+    fabricante    NVARCHAR(100)   NULL,
+    fecha_alta    DATETIME2(0)    NOT NULL CONSTRAINT DF_Equipos_fecha_alta DEFAULT SYSUTCDATETIME(),
+    activo        BIT             NOT NULL CONSTRAINT DF_Equipos_activo DEFAULT 1,
 
     CONSTRAINT PK_Equipos       PRIMARY KEY CLUSTERED (equipo_id),
     CONSTRAINT UQ_Equipos_codigo UNIQUE (codigo)

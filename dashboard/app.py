@@ -1,44 +1,18 @@
-"""Dashboard del sistema (fase 10), versión 2: panel de telemetría en oscuro.
+"""
+Dashboard del sistema, panel de telemetría en oscuro.
 
-Inspirado en un panel de telemetría de F1 que enseñó el autor, con lo que
-tiene sentido para el compresor de un tren (decisiones del autor del
-30/09/2026):
+Solo habla con la API (`api/main.py`), que tiene que estar arrancada. En PowerShell, desde la raíz del proyecto, cada orden en su propio terminal:
+- .venv/Scripts/python -m uvicorn api.main:app
+- .venv/Scripts/python -m streamlit run dashboard/app.py
 
-- **Esquema de la unidad de producción de aire**, donde el de F1 tiene el
-  circuito: cada pieza con su valor en ese minuto. Se pone **en rojo** si hay
-  una alarma y el asistente la señala con una ficha de gravedad «Alta», y
-  **en naranja** si es un aviso: una señal fuera de lo normal, o una avería
-  de gravedad baja o sin determinar. La regla está en `src/sistema.py`
-  (`equipo()`); el dashboard solo pinta.
-- **Alarmas** del periodo, donde el de F1 tiene la clasificación: cada una
-  con su diagnóstico y la decisión del operario.
-- **Telemetría** del minuto y **gráficas** de las últimas horas.
-- **Reloj simulado:** reproducir, pausar y saltar a momentos con historia.
-- **Asistente:** qué hacer, con los botones para confirmar o descartar la
-  alarma; por qué ha saltado (SHAP), y preguntas escritas.
-
-El recorrido del tren por un mapa queda como extra opcional: MetroPT-3 no
-tiene GPS (ver el plan en `CLAUDE.md`).
-
-Solo habla con la API (`api/main.py`), que tiene que estar arrancada. En
-PowerShell, desde la raíz del proyecto, cada orden en su propio terminal:
-
-    .venv/Scripts/python -m uvicorn api.main:app
-    .venv/Scripts/python -m streamlit run dashboard/app.py
-
-Se abre en http://localhost:8501, o en un minuto concreto con
-http://localhost:8501/?momento=2020-07-15T17:21. Qué es cada parte y cómo
-se usa: `docs/guia-dashboard.md`. La primera versión, más sencilla, está en
-el historial de git (commit «Create First Dashboard»).
+Se abre en http://localhost:8501, o en un minuto concreto con http://localhost:8501/?momento=2020-07-15T17:21. 
+Qué es cada parte y cómo se usa: `docs/guia-dashboard.md`. 
 """
 
 import sys
 from datetime import datetime
 from pathlib import Path
 
-# Streamlit solo añade dashboard/ a la ruta de importación. Se añade la raíz
-# para importar de src la dirección de la API y los colores de las señales;
-# nunca datos.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.config import API_URL  # antes que pandas (ver src/__init__.py)
@@ -51,13 +25,10 @@ import streamlit as st
 
 from esquema import COLOR, COLOR_GRAVEDAD, TENUE, como_imagen, esquema, num
 
-# ---------------------------------------------------------------------------
-# Presentación
-# ---------------------------------------------------------------------------
+# PRESENTACIÓN
 REJILLA = "#1f2937"
 
-# Momentos con historia (hechos verificados en CLAUDE.md): etiqueta corta,
-# minuto y por qué merece la pena verlo.
+# Momentos clave: etiqueta corta, minuto y por qué merece la pena verlo.
 MOMENTOS = {
     "10 jun · normal": ("2020-06-10T12:00", "Operación normal: el compresor alterna carga y vacío."),
     "5 jun · firma A": ("2020-06-05T10:12", "Avería UCI #3 recién confirmada, de firma A: DV_pressure alta "
@@ -78,8 +49,7 @@ MOMENTOS = {
                                                        "DV_pressure resta: firma B."),
 }
 
-# Doce minutos antes de la alarma de firma A del 5 de junio: al reproducir,
-# se ve cómo se encienden las piezas.
+# Doce minutos antes de la alarma de firma A del 5 de junio: al reproducir, se ve cómo se encienden las piezas.
 INICIO_RELOJ = "2020-06-05T09:45"
 
 VELOCIDADES = {"1 min/s": 1, "5 min/s": 5, "15 min/s": 15, "1 h/s": 60}
@@ -119,17 +89,14 @@ table.alarmas tr.activa td {background: rgba(239, 68, 68, .13);}
 """
 
 
-# ---------------------------------------------------------------------------
-# La API
-# ---------------------------------------------------------------------------
+
+# LA API
 @st.cache_data(ttl=3600, max_entries=5000, show_spinner=False)
 def api(ruta: str, **parametros):
-    """Petición GET a la API. Se guarda en caché: la reproducción no cambia,
-    y así volver a un minuto ya visto es inmediato."""
+    """Petición GET a la API. Se guarda en caché: la reproducción no cambia."""
     respuesta = requests.get(f"{API_URL}{ruta}", params=parametros, timeout=120)
     respuesta.raise_for_status()
     return respuesta.json()
-
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def preguntar(pregunta: str) -> dict:
@@ -137,7 +104,6 @@ def preguntar(pregunta: str) -> dict:
     respuesta = requests.post(f"{API_URL}/prescribe", json={"pregunta": pregunta}, timeout=120)
     respuesta.raise_for_status()
     return respuesta.json()
-
 
 def _decidir(momento: str, averia: bool) -> None:
     """El operario confirma o descarta la alarma activa (`POST /confirmar`)."""
@@ -151,37 +117,30 @@ def _decidir(momento: str, averia: bool) -> None:
     api.clear()  # cambian el estado de la alarma y la tabla de alarmas
 
 
-# ---------------------------------------------------------------------------
-# Formatos
-# ---------------------------------------------------------------------------
+
+# FORMATOS
 def duracion(minutos: int) -> str:
     return f"{minutos // 60} h {minutos % 60:02d} min" if minutos >= 60 else f"{minutos} min"
 
-
 def chip(texto: str, color: str) -> str:
     return f"<span class='chip' style='background:{color}26; color:{color}'>{texto}</span>"
-
 
 def citas(fuentes: list) -> str:
     return " ".join(f"`{f}`" for f in fuentes)
 
 
-# ---------------------------------------------------------------------------
-# El reloj simulado
-# ---------------------------------------------------------------------------
+
+# SIMULACIÓN DEL RELOJ
 def _limitar(momento: pd.Timestamp) -> pd.Timestamp:
     ss = st.session_state
     return min(max(momento, ss.inicio), ss.fin)
 
-
 def _mover(minutos: int) -> None:
     st.session_state.momento = _limitar(st.session_state.momento + pd.Timedelta(minutes=minutos))
-
 
 def _desde_selectores() -> None:
     ss = st.session_state
     ss.momento = _limitar(pd.Timestamp(datetime.combine(ss.fecha, ss.hora)))
-
 
 def _ir_a_momento() -> None:
     ss = st.session_state
@@ -191,23 +150,18 @@ def _ir_a_momento() -> None:
         ss.explicacion = f"**{ss.elegido}.** {explicacion}"
     ss.elegido = None
 
-
 def _alternar() -> None:
-    """Reproducir o pausar. Hay que volver a dibujar la página entera, porque
-    el intervalo de refresco del panel se fija al crearlo."""
+    """Reproducir o pausar."""
     ss = st.session_state
     ss.reproduciendo = not ss.reproduciendo
     ss.reiniciar = True
 
 
-# ---------------------------------------------------------------------------
-# Las demás piezas de la página
-# ---------------------------------------------------------------------------
+
+# MÁS FUNCIONES
 def franja_de_estado(estado: dict) -> str:
     alarma, p, umbral = estado["alarma"], estado["probabilidad"], estado["umbral"]
     congelado = estado.get("registro_congelado")
-    # Una alarma activa manda sobre el registro congelado: nunca se tapa una avería
-    # (decidido por el autor el 19/10/2026). El aviso del registro sale igual bajo el esquema.
     if alarma:
         inicio = pd.Timestamp(alarma["inicio"])
         color, texto = COLOR["alarma"], (f"ALARMA · {alarma['patron']} · desde el {inicio:%d/%m a las %H:%M} · "
@@ -224,7 +178,6 @@ def franja_de_estado(estado: dict) -> str:
         color, texto = COLOR["normal"], f"SIN ALARMA · probabilidad {num(p)} (umbral {num(umbral)})"
     return (f"<div class='estado' style='background:{color}1f; color:{color}; border:1px solid {color}66'>"
             f"{texto}</div>")
-
 
 def tabla_de_alarmas(alarmas: list) -> str:
     """Las alarmas hasta el momento, la más reciente arriba: la «clasificación»."""
@@ -249,7 +202,6 @@ def tabla_de_alarmas(alarmas: list) -> str:
             "<th>Compatible con</th><th>Gravedad</th><th>P. máx.</th><th>Operario</th></tr>"
             + "".join(filas) + "</table>")
 
-
 def tarjetas(estado: dict, referencias: dict) -> str:
     """Telemetría del minuto, al estilo de los indicadores del piloto."""
     piezas = {p["pieza"]: p for p in estado["equipo"]}
@@ -263,7 +215,7 @@ def tarjetas(estado: dict, referencias: dict) -> str:
         return (f"<div class='barra'><div class='relleno' style='width:{100 * min(max(fraccion, 0), 1):.1f}%; "
                 f"background:{color}'></div>{marcas_html}</div>")
 
-    corriente_max = 7.0  # la ficha del dataset da 7 A en carga
+    corriente_max = 7.0 
     lps = panel.get("lps")
     return (
         "<div class='tarjetas'>"
@@ -287,7 +239,6 @@ def tarjetas(estado: dict, referencias: dict) -> str:
         f"<div class='n'>presostato de baja (&lt; 7 bar)</div></div>"
         "</div>")
 
-
 def _estilo(fig: go.Figure, alto: int) -> go.Figure:
     fig.update_layout(template="plotly_dark", height=alto, margin=dict(l=6, r=6, t=26, b=6),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
@@ -296,7 +247,6 @@ def _estilo(fig: go.Figure, alto: int) -> go.Figure:
     fig.update_xaxes(gridcolor=REJILLA, tickformat="%d/%m %H:%M", showline=False)
     fig.update_yaxes(gridcolor=REJILLA, zeroline=False)
     return fig
-
 
 def _sombrear(fig: go.Figure, alarmas: list, momento: pd.Timestamp, rotular: bool = False) -> None:
     for a in alarmas:
@@ -307,10 +257,8 @@ def _sombrear(fig: go.Figure, alarmas: list, momento: pd.Timestamp, rotular: boo
             fig.add_annotation(x=a["inicio"], y=1.02, yref="paper", text=f"{a['patron']} · {f}",
                                showarrow=False, xanchor="left", font=dict(color=COLOR["alarma"], size=11))
 
-
 def mostrar(fig: go.Figure) -> None:
     st.plotly_chart(fig, theme=None, config={"displaylogo": False, "displayModeBar": False})
-
 
 def grafica_probabilidad(serie, alarmas, momento, umbral) -> go.Figure:
     fig = go.Figure(go.Scatter(x=serie["timestamp"], y=serie["probabilidad"], mode="lines", name="probabilidad",
@@ -322,7 +270,6 @@ def grafica_probabilidad(serie, alarmas, momento, umbral) -> go.Figure:
     _sombrear(fig, alarmas, momento, rotular=True)
     fig.update_yaxes(range=[0, 1.05], title_text="probabilidad de avería")
     return _estilo(fig, 270)
-
 
 def grafica_presiones(serie, alarmas, momento, referencias) -> go.Figure:
     fig = go.Figure()
@@ -337,7 +284,6 @@ def grafica_presiones(serie, alarmas, momento, referencias) -> go.Figure:
     fig.update_yaxes(title_text="bar")
     return _estilo(fig, 215)
 
-
 def grafica_carga_y_lps(serie, alarmas, momento) -> go.Figure:
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=serie["timestamp"], y=100 * serie["DV_eletric"], mode="lines",
@@ -349,7 +295,6 @@ def grafica_carga_y_lps(serie, alarmas, momento) -> go.Figure:
     _sombrear(fig, alarmas, momento)
     fig.update_yaxes(range=[0, 105], title_text="% del minuto")
     return _estilo(fig, 165)
-
 
 def barras_de_motivos(motivos: list) -> go.Figure:
     """Qué parte del empuje hacia la alarma aporta cada señal física (SHAP)."""
@@ -365,9 +310,8 @@ def barras_de_motivos(motivos: list) -> go.Figure:
     return fig
 
 
-# ---------------------------------------------------------------------------
-# Paneles del asistente
-# ---------------------------------------------------------------------------
+
+# PANELES DEL ASISTENTE
 def panel_que_hacer(estado: dict, iso: str) -> None:
     st.markdown("<div class='etiqueta'>Qué hacer</div>", unsafe_allow_html=True)
     alarma = estado["alarma"]
@@ -405,7 +349,6 @@ def panel_que_hacer(estado: dict, iso: str) -> None:
             st.caption(f"⚠️ {aviso}")
         st.code(respuesta["texto"], language=None, wrap_lines=True)
 
-
 def panel_por_que(estado: dict, iso: str) -> None:
     st.markdown("<div class='etiqueta'>Por qué ha saltado</div>", unsafe_allow_html=True)
     if not (estado["alarma"] or estado["supera_umbral"]):
@@ -423,7 +366,6 @@ def panel_por_que(estado: dict, iso: str) -> None:
     st.caption("Cada barra es la parte de lo que empuja hacia la alarma que aporta esa señal física (SHAP). "
                "Solo salen las que aportan al menos el 10 %; las que frenan la alarma no salen aquí.")
 
-
 def respuesta_a_pregunta(respuesta: dict) -> None:
     if not respuesta["compatibles"]:
         st.markdown("No lo sé: ninguna ficha de la base de conocimiento comparte palabras con la pregunta.")
@@ -439,7 +381,6 @@ def respuesta_a_pregunta(respuesta: dict) -> None:
     for aviso in respuesta["avisos"]:
         st.caption(f"⚠️ {aviso}")
 
-
 def panel_preguntar() -> None:
     ss = st.session_state
     st.markdown("<div class='etiqueta'>Pregunta al asistente</div>", unsafe_allow_html=True)
@@ -454,9 +395,8 @@ def panel_preguntar() -> None:
         st.rerun(scope="fragment")
 
 
-# ---------------------------------------------------------------------------
-# La página
-# ---------------------------------------------------------------------------
+
+# LA PÁGINA
 def panel(resumen: dict) -> None:
     """Todo lo que depende del reloj. Es un fragmento: mientras se reproduce, se
     vuelve a dibujar solo esto, una vez por segundo."""
@@ -515,7 +455,7 @@ def panel(resumen: dict) -> None:
             columna.button(etiqueta, on_click=_mover, args=(minutos,), width="stretch")
         ventana.segmented_control("Gráficas", list(VENTANAS), key="ventana", required=True)
         reloj.markdown(f"<div class='reloj'>{momento:%d/%m/%Y · %H:%M}</div>", unsafe_allow_html=True)
-        st.pills("Momentos con historia", list(MOMENTOS), key="elegido", on_change=_ir_a_momento)
+        st.pills("Momentos clave", list(MOMENTOS), key="elegido", on_change=_ir_a_momento)
         if ss.get("explicacion"):
             st.caption(ss.explicacion)
 
@@ -593,8 +533,7 @@ if "momento" not in ss:
     ss.inicio = pd.Timestamp(resumen["periodo"]["inicio"])
     ss.fin = pd.Timestamp(resumen["periodo"]["fin"])
     ss.momento = pd.Timestamp(INICIO_RELOJ)
-    # Se puede abrir directamente en un minuto, con un enlace como
-    # http://localhost:8501/?momento=2020-07-15T17:21 (útil en la defensa).
+    # Se puede abrir directamente en un minuto, con un enlace 
     if "momento" in st.query_params:
         try:
             ss.momento = _limitar(pd.Timestamp(st.query_params["momento"]).floor("min"))

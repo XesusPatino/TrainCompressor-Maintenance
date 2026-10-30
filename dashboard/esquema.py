@@ -1,21 +1,13 @@
-"""El esquema de la unidad de producción de aire, en SVG (dashboard, fase 10).
+"""
+El esquema de la unidad de producción de aire.
 
-Separado de `app.py` para poder dibujarlo y revisarlo sin Streamlit: solo
-necesita las piezas que devuelve la API (`/predict` → `equipo`), en el
-orden en que circula el aire:
+Orden en que circula el aire:
+motor → compresor → separador ciclónico → torres secadoras → panel neumático → depósitos → tubería de consumidores 
 
-    motor → compresor → separador ciclónico → torres secadoras → panel neumático
-          → depósitos → tubería de consumidores (frenos, suspensión, puertas)
+Cada pieza toma el color de su nivel, que decide `src/sistema.py`.
 
-Cada pieza toma el color de su nivel, que decide `src/sistema.py`: el
-dibujo no interpreta nada.
-
-**De dónde sale.** Las piezas, su orden y qué sensor va en cada una siguen
-el esquema de la unidad de Davari et al. (DSAA 2021, fig. 4) y la ficha del
-dataset; los consumidores, Veloso et al. (Scientific Data, 2022) y el mismo
-paper de DSAA. **Las formas son de elaboración propia:** símbolos sencillos,
-no la forma real de las piezas. El compresor se dibuja con dos rotores, como
-uno de tornillo, pero ninguna fuente dice de qué tipo es.
+**De dónde sale.** Las piezas, su orden y qué sensor va en cada una siguen el esquema de la unidad 
+de Davari et al. (DSAA 2021, fig. 4) y la ficha del dataset.
 """
 
 import base64
@@ -27,9 +19,7 @@ COLOR_GRAVEDAD = {"Alta": COLOR["alarma"], "Media": COLOR["aviso"], "Baja": COLO
                   "Sin determinar": COLOR["aviso"]}
 TENUE = "#94a3b8"
 
-# Pie del dibujo: de dónde sale.
-FUENTE = ("Esquema simplificado, de elaboración propia a partir de Davari et al. (2021, fig. 4) "
-          "y Veloso et al. (2022).")
+FUENTE = ("Esquema simplificado, de elaboración propia a partir de Davari et al. (2021, fig. 4) ")
 
 
 def num(valor, decimales: int = 2) -> str:
@@ -45,17 +35,12 @@ def _texto(x, y, texto, tam=11, color="#e5e7eb", peso=400, ancla="middle", espac
 
 
 def rotulo_ficha(ficha: dict) -> str:
-    """«F2 · gravedad alta» para la ficha principal de la alarma; «F1 · también
-    compatible» para las demás, que se pintan en naranja."""
     if ficha.get("principal", True):
         return f"{ficha['ficha']} · gravedad {ficha['gravedad'].lower()}"
     return f"{ficha['ficha']} · también compatible"
 
 
 def esquema(piezas: list) -> str:
-    """El equipo en SVG, en el orden en que circula el aire, con cada pieza del
-    color de su nivel. `piezas` son las 7 de `sistema.equipo()`, que se
-    buscan por su nombre."""
     por_nombre = {p["pieza"]: p for p in piezas}
     motor, compresor, separador, torres, panel, depositos, tuberia = (
         por_nombre[n] for n in ("Motor", "Compresor", "Separador ciclónico", "Torres secadoras",
@@ -89,7 +74,7 @@ def esquema(piezas: list) -> str:
         return base
 
     partes = []
-    # Tuberías entre piezas: el aire se mueve (trazo animado) si el compresor está en carga.
+    # Tuberías entre piezas: el aire se mueve si el compresor está en carga.
     for x1, x2 in ((305, 350), (390, 462), (562, 628), (724, 776)):
         partes.append(tubo(x1, x2))
 

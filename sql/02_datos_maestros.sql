@@ -29,8 +29,8 @@ DECLARE @equipo_id INT = (SELECT equipo_id FROM dbo.Equipos WHERE codigo = N'APU
 
 -- Incidencias documentadas en los partes de mantenimiento:
 DELETE FROM dbo.Historico_Incidencias
-WHERE equipo_id = @equipo_id
-  AND origen IN (N'parte_mantenimiento', N'informe_experto', N'analisis_eda');
+    WHERE equipo_id = @equipo_id
+    AND origen IN (N'parte_mantenimiento', N'informe_experto', N'analisis_eda');
 
 
 --  Fechas de intervención:
@@ -128,14 +128,8 @@ GO
 PRINT 'Datos maestros cargados.';
 GO
 
-SELECT
-    e.codigo                AS equipo,
-    i.origen,
-    i.confirmada,
-    COUNT(*)                AS n_incidencias,
-    SUM(i.duracion_horas)   AS horas_totales
-FROM dbo.Historico_Incidencias AS i
-INNER JOIN dbo.Equipos AS e ON e.equipo_id = i.equipo_id
+SELECT e.codigo AS equipo, i.origen, i.confirmada, COUNT(*) AS n_incidencias, SUM(i.duracion_horas) AS horas_totales
+FROM dbo.Historico_Incidencias AS i INNER JOIN dbo.Equipos AS e ON e.equipo_id = i.equipo_id
 GROUP BY e.codigo, i.origen, i.confirmada
 ORDER BY i.origen;
 GO
