@@ -1,24 +1,13 @@
-"""Montaje de la base de datos y carga de la telemetría (fase 8).
+"""
+Montaje de la base de datos y carga de la telemetría.
 
-Crea la base en SQL Server, ejecuta los tres scripts de `sql/`, carga las
-1,5 millones de lecturas del CSV en `Telemetria_MES` y da de alta en
-`Modelos` los dos modelos guardados en `artifacts/models/`. Todo es
-regenerable: la fuente de verdad son el CSV y el código, nunca la base.
+Crea la base en SQL Server, ejecuta los tres scripts de `sql/`, carga las 1,5 millones de lecturas del CSV en `Telemetria_MES` 
+y da de alta en `Modelos` los dos modelos guardados en `artifacts/models/`. Uso, desde la raíz del proyecto:
+- python -m src.data.ingest_sql
 
-Uso, desde la raíz del proyecto:
-
-    python -m src.data.ingest_sql
-
-`leer_telemetria()` hace el camino inverso, para la reproducción de
-junio-julio (`src/models/replay.py`) y la API.
+`leer_telemetria()` hace el camino inverso, para la reproducción de junio-julio (`src/models/replay.py`) y la API.
 
 Las fichas del asistente se cargan después con `python -m src.rag.to_sql`.
-Van aparte porque, en Windows, el asistente tiene que importarse antes que
-pandas (ver `src/rag/__init__.py`).
-
-El servidor y el driver ODBC se leen de `src/config.py`, porque cambian
-entre los dos portátiles del autor. La conexión usa la autenticación de
-Windows: no hay contraseñas que guardar.
 """
 
 from __future__ import annotations
@@ -61,12 +50,7 @@ MODELO_ACTIVO = SUPERVISED_MODEL_FILE
 
 
 def conectar(base: str = DB_NAME, autocommit: bool = False) -> pyodbc.Connection:
-    """Conexión a SQL Server con la autenticación de Windows.
-
-    `TrustServerCertificate`: la instancia local usa un certificado propio, y
-    el driver ODBC 18 cifra la conexión por defecto y lo rechazaría. Solo es
-    aceptable porque el servidor es el propio portátil.
-    """
+    """Conexión a SQL Server con la autenticación de Windows."""
     return pyodbc.connect(
         f"DRIVER={{{DB_DRIVER}}};SERVER={DB_SERVER};DATABASE={base};"
         "Trusted_Connection=yes;TrustServerCertificate=yes;",
@@ -85,7 +69,8 @@ def _sin_comentarios(lote: str) -> str:
 
 
 def ejecutar_script(con: pyodbc.Connection, ruta) -> int:
-    """Ejecuta un script de `sql/` lote a lote: `GO` los separa, como en `sqlcmd` o SSMS.
+    """
+    Ejecuta un script de `sql/` lote a lote: `GO` los separa, como en `sqlcmd` o SSMS.
 
     Returns:
         Número de lotes ejecutados.
@@ -119,15 +104,7 @@ def id_equipo(con: pyodbc.Connection) -> int:
 
 
 def cargar_telemetria(con: pyodbc.Connection, datos: pd.DataFrame | None = None) -> int:
-    """Carga el CSV en `Telemetria_MES`, sustituyendo lo que hubiera del equipo.
-
-    Las caídas del bloque digital (las ocho digitales a 0 a la vez) se cargan
-    como nulas, con `mask_digital_dropouts()`: no son un estado del compresor,
-    y así las vistas no las cuentan como «en vacío».
-
-    Returns:
-        Filas cargadas.
-    """
+    """Carga el CSV en `Telemetria_MES`, sustituyendo lo que hubiera del equipo."""
     datos = mask_digital_dropouts(load_data() if datos is None else datos)
     equipo = id_equipo(con)
     con.execute("DELETE FROM dbo.Telemetria_MES WHERE equipo_id = ?", equipo)
@@ -156,17 +133,8 @@ def cargar_telemetria(con: pyodbc.Connection, datos: pd.DataFrame | None = None)
 
 
 def leer_telemetria(con: pyodbc.Connection, hasta=None) -> pd.DataFrame:
-    """Lee la telemetría del equipo desde `Telemetria_MES`, con el formato de `load_data()`.
-
-    Es el camino inverso de `cargar_telemetria`: devuelve las columnas del
-    CSV (`timestamp` y las 15 señales), para que el resto del código no
-    dependa de dónde vienen los datos. Dos diferencias: las analógicas
-    vuelven redondeadas a cuatro decimales, como se guardan, y las caídas
-    del bloque digital vuelven ya como nulas.
-
-    Args:
-        con: conexión a la base.
-        hasta: si se indica, solo las lecturas anteriores a ese instante.
+    """
+    Lee la telemetría del equipo desde `Telemetria_MES`, con el formato de `load_data()`.
 
     Returns:
         DataFrame ordenado por timestamp.
@@ -188,18 +156,13 @@ def leer_telemetria(con: pyodbc.Connection, hasta=None) -> pd.DataFrame:
 
 
 def registrar_modelo(con: pyodbc.Connection, ruta, activo: bool = False) -> None:
-    """Da de alta un modelo guardado en `Modelos`, con los metadatos de su `.joblib`.
-
-    Si ya existe (mismo nombre y versión), actualiza sus datos: no se borra,
-    porque puede tener predicciones asociadas.
-    """
+    """Da de alta un modelo guardado en `Modelos`, con los metadatos de su `.joblib`.porque puede tener predicciones asociadas."""
     guardado = load_model(ruta)
     meta = guardado["metadatos"]
     campos_propios = set(meta) - {"nombre", "version", "tipo_modelo", "algoritmo", "fecha_entrenamiento",
                                   "split_tipo", "split_fecha_corte", "etiqueta", "periodo_entrenamiento",
                                   "politica_alarma", "metricas"}
-    # Las notas propias de cada tipo de modelo (p. ej. cómo se calcula la
-    # puntuación del Isolation Forest) viajan con las métricas.
+    # Las notas propias de cada tipo de modelo viajan con las métricas.
     metricas = {**meta["metricas"], **{k: meta[k] for k in sorted(campos_propios)}}
     valores = {
         "tipo_modelo": meta["tipo_modelo"],

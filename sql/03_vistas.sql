@@ -21,27 +21,7 @@ IF OBJECT_ID('dbo.vw_ImportanciaSenales', 'V')   IS NOT NULL DROP VIEW dbo.vw_Im
 GO
 
 
-/* ---------------------------------------------------------------------------
-   Telemetría con la variable objetivo ya resuelta.
-
-   Es la vista que consume el entrenamiento, y su valor está en el filtro:
-   solo cuenta como fallo lo que procede de una incidencia CONFIRMADA. Los
-   episodios sospechosos detectados en el EDA quedan fuera de la etiqueta a
-   propósito — no están verificados, y entrenar con ellos sería dar por
-   cierto lo que solo es un indicio.
-
-   Expone dos etiquetas, en columnas separadas:
-     failure          partes de mantenimiento de UCI y confirmaciones del
-                      operario. Es la etiqueta por defecto del proyecto.
-     failure_expert   las 21 ventanas del informe del experto (DSAA 2021).
-                      Más completa, pero sin tipo de fallo desglosado.
-   El modelo elige con cuál entrenar; la vista no decide por él.
-
-   Se resuelve con OUTER APPLY / EXISTS y no con LEFT JOIN a propósito: las
-   ventanas del experto se solapan con los partes de UCI, y un LEFT JOIN
-   devolvería la misma fila de telemetría dos veces. Duplicar muestras de
-   fallo inflaría la clase positiva sin que nada avisara del error.
-   --------------------------------------------------------------------------- */
+-- Telemetría con la variable objetivo ya resuelta:
 CREATE VIEW dbo.vw_TelemetriaEtiquetada
 AS
 SELECT
@@ -74,14 +54,7 @@ OUTER APPLY (
 GO
 
 
-/* ---------------------------------------------------------------------------
-   Última predicción de cada modelo activo, por equipo.
-
-   El dashboard necesita responder "¿cómo está ahora el compresor?" sin
-   recorrer un histórico de millones de filas. ROW_NUMBER sobre el índice
-   (equipo_id, timestamp_dato DESC) resuelve la consulta con una sola
-   búsqueda por equipo y modelo.
-   --------------------------------------------------------------------------- */
+-- Última predicción de cada modelo activo, por equipo:
 CREATE VIEW dbo.vw_UltimasPredicciones
 AS
 SELECT
@@ -118,33 +91,7 @@ WHERE ultima.rn = 1;
 GO
 
 
-/* ---------------------------------------------------------------------------
-   Ciclo de trabajo del compresor, agregado por hora.
-
-   Materializa en SQL el indicador que el EDA identificó como firma física de
-   la fuga: el porcentaje de tiempo en carga. En operación normal ronda el
-   14 %; durante las cuatro incidencias documentadas se sitúa entre el 97 % y
-   el 100 %, porque el compresor no alcanza la presión de corte y deja de
-   volver a vacío.
-
-   `muestras` permite descartar las horas mal cubiertas: con muestreo cada
-   10 s corresponden 360 muestras por hora, y el registro tiene 331
-   interrupciones. Sin ese filtro, una hora con cuatro muestras pesaría lo
-   mismo que una completa.
-
-   Corregido el 24/09/2026: la incidencia se resolvía con un LEFT JOIN, que
-   duplicaba cada muestra cubierta a la vez por un parte de UCI y por una
-   ventana del experto (las cuatro averías de UCI). En esas horas `muestras`
-   salía doblada y el % en carga y las medias se sesgaban hacia los minutos
-   de avería. Se resuelve con OUTER APPLY / TOP (1), igual que en
-   vw_TelemetriaEtiquetada: como mucho una fila por muestra.
-
-   El % en carga se divide por las lecturas válidas de `DV_eletric`, no por
-   todas las filas: si la ingesta anula las caídas del bloque digital
-   (`mask_digital_dropouts()` en Python), una lectura nula no debe contar
-   como «en vacío». Con los datos crudos, sin nulos, el resultado es el
-   mismo.
-   --------------------------------------------------------------------------- */
+-- Ciclo de trabajo del compresor, agregado por hora:
 CREATE VIEW dbo.vw_CicloTrabajoHorario
 AS
 SELECT
@@ -169,24 +116,7 @@ GROUP BY t.equipo_id, DATEADD(HOUR, DATEDIFF(HOUR, 0, t.fecha_hora), 0);
 GO
 
 
-/* ---------------------------------------------------------------------------
-   Agregado de atribuciones SHAP por señal física.
-
-   Responde a "qué señales están explicando las alertas" sin abrir
-   predicción por predicción. Es el respaldo de la pestaña de explicabilidad
-   del dashboard y, sobre todo, la forma de detectar que el modelo se ha
-   empezado a apoyar en una señal que no debería — por ejemplo la
-   temperatura del aceite, cuyo AUC el EDA encontró inflado por la estación.
-   Agrega por `grupo` y no por variable: las variables de una misma señal
-   se reparten el mérito de forma arbitraria (notebooks/05_shap.ipynb).
-
-   Dos medidas de cuánto pesa cada señal:
-     impacto_medio  la contribución SHAP media, en la escala del modelo (en
-                    XGBoost, el logit): sirve para comparar señales de un
-                    mismo modelo, no entre modelos.
-     peso_medio     la parte media del empuje hacia la alarma (0-1), la que ve
-                    el operario. No depende de la escala (añadida el 19/10/2026).
-   --------------------------------------------------------------------------- */
+-- Agregado de atribuciones SHAP por señal física:
 CREATE VIEW dbo.vw_ImportanciaSenales
 AS
 SELECT

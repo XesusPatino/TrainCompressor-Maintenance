@@ -11,11 +11,8 @@
 SET NOCOUNT ON;
 GO
 
-/* ---------------------------------------------------------------------------
-   Equipo monitorizado
-   --------------------------------------------------------------------------- */
-/* El script es reejecutable: no borra el equipo (arrastraría la telemetría
-   ya ingerida por la clave ajena), solo lo crea si falta. */
+
+-- Equipo monitorizado:
 IF NOT EXISTS (SELECT 1 FROM dbo.Equipos WHERE codigo = N'APU-METRO-01')
 BEGIN
     INSERT INTO dbo.Equipos (codigo, descripcion, tipo_equipo, ubicacion, fabricante)
@@ -29,30 +26,14 @@ GO
 
 DECLARE @equipo_id INT = (SELECT equipo_id FROM dbo.Equipos WHERE codigo = N'APU-METRO-01');
 
-/* ---------------------------------------------------------------------------
-   Incidencias documentadas en los partes de mantenimiento
 
-   Las cuatro proceden de la tabla "Failure Information" de
-   docs/Data Description_Metro.pdf, que las atribuye a los partes de la
-   empresa operadora ("failure reports provided by the company"), no al
-   fabricante del compresor. Todas son fuga de aire con severidad alta, lo
-   que convierte el problema en binario.
-   --------------------------------------------------------------------------- */
-/* Solo se reemplazan las incidencias que carga este script. Las
-   confirmaciones que haya introducido el operario desde el dashboard
-   (origen = 'confirmacion_operario') se conservan. */
+-- Incidencias documentadas en los partes de mantenimiento:
 DELETE FROM dbo.Historico_Incidencias
 WHERE equipo_id = @equipo_id
   AND origen IN (N'parte_mantenimiento', N'informe_experto', N'analisis_eda');
 
-/* Fechas de intervención tomadas de Davari et al. (SAC '24), Tabla 1. Ojo:
-   el PDF de UCI las transcribe con una errata — dice "30 Apr" donde debe
-   decir 30 de mayo. Se corrige aquí.
 
-   La severidad de la incidencia #4 difiere entre fuentes: UCI la marca como
-   alta, y tanto SAC '24 como DSAA 2021 como media. Aquí se conserva la de
-   UCI porque esta fila ES el registro de UCI; la severidad media queda en su
-   fila del informe del experto (#20), más abajo. */
+--  Fechas de intervención:
 INSERT INTO dbo.Historico_Incidencias
     (equipo_id, fecha_inicio, fecha_fin, fecha_mantenimiento, tipo_fallo,
      severidad, descripcion, origen, confirmada, confirmada_por)
@@ -78,28 +59,8 @@ VALUES
      N'parte_mantenimiento', 1, N'INESC TEC');
 GO
 
-/* ---------------------------------------------------------------------------
-   Fallos de la APU reportados por el experto de la operadora
 
-   Davari et al., DSAA 2021, Tabla II: 21 ventanas entre abril y julio de
-   2020. Resumen en docs/papers/davari2021_dsaa.md; en Python, la misma
-   lista está en src/config.py como EXPERT_FAILURE_WINDOWS.
-
-   Van con origen propio ('informe_experto') y no como parte de
-   mantenimiento, por tres motivos:
-     - El tipo de fallo no viene desglosado: no todas son fugas de aire.
-     - Varias ventanas son la misma avería partida a medianoche. Juntas
-       forman 16 episodios, no 21.
-     - Solo cubren abril-julio.
-
-   Se marcan como confirmadas (las reportó el experto de la operadora), pero
-   vw_TelemetriaEtiquetada las expone en una columna aparte
-   (`failure_expert`), sin mezclarlas con la etiqueta de UCI (`failure`).
-   Con qué etiqueta se entrena se decide en el módulo de modelado.
-
-   Cuatro de ellas se solapan con los partes de UCI de arriba. Es esperado:
-   son la misma avería vista por dos fuentes.
-   --------------------------------------------------------------------------- */
+-- Fallos de la APU reportados por el experto de la operadora
 DECLARE @eq INT = (SELECT equipo_id FROM dbo.Equipos WHERE codigo = N'APU-METRO-01');
 DECLARE @fuente NVARCHAR(100) = N'Experto de Metro do Porto (Davari et al., DSAA 2021)';
 
@@ -130,25 +91,8 @@ VALUES
     (@eq, '2020-07-17 04:30:00', '2020-07-17 05:30:00', N'fallo_apu', N'alta', N'Informe del experto #21.',                                              N'informe_experto', 1, @fuente);
 GO
 
-/* ---------------------------------------------------------------------------
-   Episodios sospechosos detectados en el análisis exploratorio
 
-   El EDA (notebooks/01_eda.ipynb, sección 6) encontró días con el compresor
-   en carga casi permanente — el mismo comportamiento que en las cuatro
-   incidencias documentadas — sin ningún parte asociado.
-
-   Se registran con `confirmada = 0` y `origen = 'analisis_eda'` por dos
-   razones. La primera es de trazabilidad: dejan constancia de un hallazgo
-   que de otro modo se perdería. La segunda es metodológica: NO deben entrar
-   en el entrenamiento, porque no están verificados, y por eso la vista
-   vw_TelemetriaEtiquetada filtra por `confirmada = 1`. Su utilidad real
-   llega en el análisis de errores, donde permiten distinguir un falso
-   positivo genuino de una avería que nadie documentó.
-
-   Actualización (DSAA 2021): tres de los cinco días —12 abr, 13 may y
-   20 may— aparecen en el informe del experto. Los otros dos, de marzo,
-   caen fuera del periodo que cubre ese informe (abril-julio).
-   --------------------------------------------------------------------------- */
+-- Episodios sospechosos detectados en el análisis exploratorio
 DECLARE @equipo INT = (SELECT equipo_id FROM dbo.Equipos WHERE codigo = N'APU-METRO-01');
 
 INSERT INTO dbo.Historico_Incidencias

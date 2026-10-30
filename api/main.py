@@ -1,18 +1,13 @@
-"""API REST del sistema (fase 9, bloque 2).
+"""
+API REST del sistema.
 
-Solo traduce peticiones web a los métodos de `src.sistema.Sistema`, que es
-donde está la lógica. Todas las consultas llevan un `momento` de 2020, el
-reloj simulado de la reproducción: la respuesta es lo que sabía el sistema
-en ese minuto.
+Solo traduce peticiones web a los métodos de `src.sistema.Sistema`, que es donde está la lógica. 
+Todas las consultas llevan un `momento` de 2020, el reloj simulado de la reproducción: la respuesta es lo que sabía el sistema en ese minuto.
 
-Lanzar desde la raíz del proyecto, en PowerShell o en un terminal normal (la
-consola Bash de Claude Code no llega a SQL Server):
+Lanzar desde la raíz del proyecto, en PowerShell o en un terminal normal:
+- .venv/Scripts/python -m uvicorn api.main:app
 
-    .venv/Scripts/python -m uvicorn api.main:app
-
-Tarda unos 25 segundos en arrancar. Documentación interactiva, donde se puede
-probar cada endpoint: http://localhost:8000/docs. Solo escucha en el propio
-portátil y no tiene usuarios: es una prueba de concepto local.
+Se puede probar: http://localhost:8000/docs. Solo escucha en el propio portátil y no tiene usuarios.
 """
 
 from contextlib import asynccontextmanager
@@ -21,8 +16,7 @@ from datetime import datetime
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-# Es lo primero que carga pandas, y al importarse carga antes `src`, que en
-# Windows lo necesita (ver src/__init__.py).
+
 from src.sistema import Sistema
 
 MOMENTO = Query(description="Minuto del reloj simulado, entre el 1 de junio y el 31 de julio "
@@ -71,16 +65,13 @@ def resumen(peticion: Request):
 
 @app.get("/predict", summary="Probabilidad de avería y alarma activa")
 def predict(peticion: Request, momento: datetime = MOMENTO):
-    """La predicción guardada del último minuto con datos y, si la hay, la alarma activa:
-    desde cuándo y cuántos minutos lleva. Si el registro está congelado, desde cuándo
-    (`registro_congelado`): sus lecturas no son datos del compresor."""
+    """La predicción guardada del último minuto con datos y, si la hay, la alarma activa."""
     return _responder(_sistema(peticion).estado, momento)
 
 
 @app.get("/explain", summary="Por qué ha saltado")
 def explain(peticion: Request, momento: datetime = MOMENTO):
-    """Motivos SHAP por señal física: los de la alarma activa (sus 15 primeros minutos) y
-    los del último minuto con datos."""
+    """Motivos SHAP por señal física: los de la alarma activa (sus 15 primeros minutos) y los del último minuto con datos."""
     return _responder(_sistema(peticion).explicar, momento)
 
 
@@ -93,8 +84,7 @@ def prescribe_alarma(peticion: Request, momento: datetime = MOMENTO):
 
 @app.post("/prescribe", summary="Pregunta escrita del operario")
 def prescribe_pregunta(peticion: Request, cuerpo: Pregunta):
-    """Las tres fichas más parecidas (TF-IDF), cada una con su frase más parecida y sus
-    fuentes, o «no lo sé»."""
+    """Las tres fichas más parecidas (TF-IDF), cada una con su frase más parecida y sus fuentes, o «no lo sé»."""
     return _responder(_sistema(peticion).respuesta_pregunta, cuerpo.pregunta)
 
 
@@ -105,16 +95,13 @@ class Decision(BaseModel):
 
 @app.post("/confirmar", summary="El operario confirma o descarta la alarma activa")
 def confirmar(peticion: Request, cuerpo: Decision):
-    """La decisión queda en `Historico_Incidencias` (origen «confirmacion_operario»). Una avería
-    confirmada entra en la etiqueta de la vista `vw_TelemetriaEtiquetada`, y así podría usarse para
-    reentrenar: es el bucle de retroalimentación. Es lo único que escribe la API."""
+    """La decisión queda en `Historico_Incidencias` (origen «confirmacion_operario»)."""
     return _responder(_sistema(peticion).confirmar, cuerpo.momento, cuerpo.averia)
 
 
 @app.get("/alarmas", summary="Alarmas hasta un momento")
 def alarmas(peticion: Request, momento: datetime = MOMENTO):
-    """Las alarmas confirmadas hasta ese momento, con la política de 60 y 15 minutos: duración,
-    probabilidad máxima, diagnóstico del asistente y decisión del operario."""
+    """Las alarmas confirmadas hasta ese momento, con la política de 60 y 15 minutos."""
     return _responder(_sistema(peticion).alarmas, momento)
 
 
@@ -122,6 +109,5 @@ def alarmas(peticion: Request, momento: datetime = MOMENTO):
 def serie(peticion: Request,
           desde: datetime = Query(examples=["2020-07-15T12:00"]),
           hasta: datetime = Query(examples=["2020-07-15T20:00"])):
-    """Las 15 señales, el % en carga de la última hora y la probabilidad, para las gráficas.
-    Como mucho 7 días por petición."""
+    """Las 15 señales, el % en carga de la última hora y la probabilidad, para las gráficas."""
     return _responder(_sistema(peticion).serie, desde, hasta)

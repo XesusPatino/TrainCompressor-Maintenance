@@ -1,33 +1,10 @@
-"""Reproducción de junio-julio de 2020 sobre la base de datos (fase 9, bloque 1).
+"""
+Reproducción de junio-julio de 2020 sobre la base de datos.
 
-Los datos de MetroPT-3 son de 2020, así que el sistema no puede enseñarse en
-tiempo real: se enseña reproduciéndolos. Este módulo hace el trabajo del
-sistema en ese periodo y lo deja trazado en la base, que es lo que se
-defiende como sistema MES:
-
-1. Lee la telemetría de `Telemetria_MES`, no del CSV.
-2. Calcula las variables con `build_feature_table()`, igual que al entrenar.
-3. Pasa cada minuto por el modelo activo de la tabla `Modelos` (el
-   supervisado de referencia, `SUPERVISED_MODEL_FILE`; XGBoost desde el
-   13/10/2026) y guarda la predicción en `Predicciones_ML`.
-4. En los minutos que pasan el umbral, guarda en `Explicaciones_SHAP` los
-   motivos por señal física, con el criterio de `notebooks/05_shap.ipynb`.
-5. Evalúa el resultado por episodio, que tiene que ser el del notebook 03.
-
-Se calcula todo de una vez, no minuto a minuto: las variables solo miran
-hacia atrás (`src/data/features.py`), así que cada minuto sale igual que
-habría salido en directo. La sensación de «en directo» la pone el dashboard,
-que avanza un reloj simulado sobre lo ya guardado.
-
-`clase_predicha` es la decisión de cada minuto (probabilidad >= umbral). Una
-alarma es otra cosa: la política común de 60 y 15 minutos aplicada sobre esas
-decisiones (`supervised.to_alarms()`). No se guarda aparte: se deduce de las
-predicciones. Las respuestas del asistente tampoco se guardan, porque
-dependen del minuto que se mire: se piden a la API.
+Los datos de MetroPT-3 son de 2020, así que el sistema no puede enseñarse en tiempo real: aquí se simula.
 
 Uso, desde la raíz del proyecto, en PowerShell o en un terminal normal:
-
-    python -m src.models.replay
+- python -m src.models.replay
 """
 
 from __future__ import annotations
@@ -59,7 +36,8 @@ PERIODO = (SUPERVISED_SPLIT_DATE, EXPERT_COVERAGE[1])
 
 
 def modelo_activo(con: pyodbc.Connection) -> tuple[int, dict]:
-    """El modelo supervisado marcado como activo en `Modelos`, cargado de su `.joblib`.
+    """
+    El modelo supervisado marcado como activo en `Modelos`, cargado de su `.joblib`.
 
     Returns:
         (modelo_id, diccionario de `registry.load_model`).
@@ -74,21 +52,7 @@ def modelo_activo(con: pyodbc.Connection) -> tuple[int, dict]:
 
 def tabla_del_periodo(con: pyodbc.Connection, inicio=PERIODO[0], fin=PERIODO[1],
                       etiqueta=None, datos: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Variables a un minuto del periodo, calculadas desde la base.
-
-    Se lee toda la telemetría anterior a `fin`, no solo la del periodo: la
-    referencia de siete días y las ventanas de hasta seis horas necesitan la
-    historia previa, y así cada minuto sale como al entrenar.
-
-    Args:
-        etiqueta: ventanas de avería con las que etiquetar cada lectura, como
-            en `supervised.build_dataset()`. Solo sirve para evaluar
-            (`evaluar`): la predicción no la usa, porque ninguna columna
-            `failure` puede ser variable del modelo (`feature_columns`).
-        datos: la telemetría ya leída de la base, si se tiene (la API la
-            necesita también para localizar los tramos congelados); si no,
-            se lee aquí.
-    """
+    """Variables a un minuto del periodo, calculadas desde la base."""
     if datos is None:
         datos = leer_telemetria(con, hasta=fin)
     if etiqueta is not None:
@@ -109,11 +73,8 @@ def predecir(tabla: pd.DataFrame, guardado: dict) -> pd.DataFrame:
 
 
 def explicar(tabla: pd.DataFrame, guardado: dict, predicciones: pd.DataFrame) -> pd.DataFrame:
-    """Motivos SHAP de cada minuto que pasa el umbral, por señal física.
-
-    El criterio es el de la explicación de una alarma (`top_contributions`):
-    hasta tres grupos físicos que empujan hacia la alarma, cada uno con al
-    menos el 10 % del empuje, con su variable principal y su valor.
+    """
+    Motivos SHAP de cada minuto que pasa el umbral, por señal física.
 
     Returns:
         Una fila por minuto y motivo, con las columnas de `Explicaciones_SHAP`.
@@ -132,17 +93,7 @@ def explicar(tabla: pd.DataFrame, guardado: dict, predicciones: pd.DataFrame) ->
 
 def guardar(con: pyodbc.Connection, modelo_id: int, umbral: float, predicciones: pd.DataFrame,
             explicaciones: pd.DataFrame, inicio=PERIODO[0], fin=PERIODO[1]) -> None:
-    """Sustituye en la base las predicciones del periodo y sus explicaciones.
-
-    Borra antes las de ese modelo en el periodo, así que se puede repetir.
-    Las explicaciones se borran en cascada con sus predicciones. Todo va en
-    una transacción: o se guarda entero o no se guarda nada.
-
-    Las decisiones del operario (`Historico_Incidencias`, desde el
-    dashboard) apuntan a la predicción del primer minuto de su alarma. Se
-    desenganchan antes de borrar y se vuelven a enganchar al final, por la
-    fecha de inicio: la decisión no se pierde al repetir la reproducción.
-    """
+    """Sustituye en la base las predicciones del periodo y sus explicaciones."""
     equipo = id_equipo(con)
     periodo = [pd.Timestamp(inicio).to_pydatetime(), pd.Timestamp(fin).to_pydatetime()]
     filtro = "equipo_id = ? AND modelo_id = ? AND timestamp_dato >= ? AND timestamp_dato < ?"
@@ -186,21 +137,13 @@ def guardar(con: pyodbc.Connection, modelo_id: int, umbral: float, predicciones:
 
 
 def evaluar(tabla: pd.DataFrame, predicciones: pd.DataFrame, umbral: float) -> dict:
-    """Evaluación por episodio del periodo, con la misma función que el notebook 03.
-
-    La tabla tiene que venir etiquetada (`tabla_del_periodo(etiqueta=...)`).
-    Se etiqueta cada lectura y no cada minuto, como en el notebook: en los
-    bordes de las ventanas no es lo mismo (4 minutos en junio-julio), y
-    cambiaría la PR-AUC por muestra en la tercera cifra.
-    """
+    """Evaluación por episodio del periodo, con la misma función que el notebook 03."""
     if TARGET_COL not in tabla.columns:
         raise ValueError("Para evaluar, la tabla tiene que venir etiquetada: tabla_del_periodo(etiqueta=...)")
     return evaluate_test(tabla, predicciones["probabilidad"].to_numpy(), umbral)
 
 
 if __name__ == "__main__":
-    # joblib (SHAP en paralelo) intenta contar los núcleos físicos con wmic,
-    # que Windows 11 ya no trae, y avisa con una traza. Con esto no lo intenta.
     os.environ.setdefault("LOKY_MAX_CPU_COUNT", str(max(1, (os.cpu_count() or 2) // 2)))
 
     t0 = time.time()
@@ -209,8 +152,6 @@ if __name__ == "__main__":
         print(f"Modelo activo: {guardado['metadatos']['nombre']} (modelo_id {modelo_id}, "
               f"umbral {guardado['umbral']:.2f})")
         print(f"1. Variables desde la base, {PERIODO[0]} a {PERIODO[1]}")
-        # La etiqueta del experto (de src/config.py, no de la base) viaja en
-        # la tabla solo para el paso 5.
         tabla = tabla_del_periodo(con, etiqueta=EXPERT_FAILURE_WINDOWS)
         print(f"   {len(tabla):,} minutos en {time.time() - t0:.0f} s")
         print("2. Predicciones")
