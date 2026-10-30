@@ -32,13 +32,13 @@ Las fases van de la 0 a la 10, y cada fase de análisis tiene su notebook con el
 | 2 | Variables derivadas (ciclo de trabajo) | **completada** — [`notebooks/02_features.ipynb`](notebooks/02_features.ipynb) |
 | 3 | Modelo supervisado binario (comparativa de algoritmos) | **completada** — [`notebooks/03_modelo_supervisado.ipynb`](notebooks/03_modelo_supervisado.ipynb) |
 | 4 | Isolation Forest (detección de anomalías) | **completada** — [`notebooks/04_isolation_forest.ipynb`](notebooks/04_isolation_forest.ipynb); no aporta como alarma |
-| 5 | SHAP sobre ambos modelos | **completada** — [`notebooks/05_shap.ipynb`](notebooks/05_shap.ipynb) |
+| 5 | SHAP sobre el modelo supervisado | **completada** — [`notebooks/05_shap.ipynb`](notebooks/05_shap.ipynb) |
 | 6 | Asistente: fichas y buscadores | **completada**: base de conocimiento revisada por el autor ([`docs/rag/fichas/`](docs/rag/fichas/)) y evaluación de los buscadores con alarmas reales y 58 preguntas de operario ([`notebooks/06_rag.ipynb`](notebooks/06_rag.ipynb)). Plan en [`src/rag/plan_rag.md`](src/rag/plan_rag.md) |
 | 7 | Asistente: la respuesta | **completada**: plantilla fija con fuentes, con dos niveles de confianza ante una pregunta ([`notebooks/07_asistente.ipynb`](notebooks/07_asistente.ipynb), [`src/rag/answer.py`](src/rag/answer.py)) |
 | 8 | Base de datos (SQL Server) | **completada**: esquema ([`sql/`](sql/)) y carga ([`src/data/ingest_sql.py`](src/data/ingest_sql.py)) en SQL Server 2025 Express, verificada contra el código |
 | 9 | API REST (FastAPI) | **completada**: junio-julio reproducidos desde la base ([`src/models/replay.py`](src/models/replay.py)), con el mismo resultado que el notebook 03; API con `/predict`, `/explain` y `/prescribe` sobre un reloj simulado, verificada contra el notebook 07, y `/confirmar` para que el operario confirme o descarte cada alarma ([`api/main.py`](api/main.py), lógica en [`src/sistema.py`](src/sistema.py)) |
-| 10 | Dashboard (Streamlit) | **en curso**: versión 2 ([`dashboard/app.py`](dashboard/app.py)), un panel de telemetría en oscuro: esquema de la unidad de producción de aire con cada pieza en rojo o naranja según la alarma y la gravedad de su ficha, alarmas con la decisión del operario, gráficas, reloj simulado y asistente. Solo habla con la API |
-| — | Memoria | **por empezar**: plan con el índice según la guía del máster y la revisión del proyecto fase a fase en [`docs/plan-memoria.md`](docs/plan-memoria.md) |
+| 10 | Dashboard (Streamlit) | **completada**: un panel de telemetría en oscuro ([`dashboard/app.py`](dashboard/app.py)): esquema de la unidad de producción de aire con cada pieza en rojo o naranja según la alarma y la gravedad de su ficha, alarmas con la decisión del operario, gráficas, reloj simulado y asistente. Solo habla con la API. Guía de uso, con capturas, en [`docs/guia-dashboard.md`](docs/guia-dashboard.md) |
+| — | Memoria | **por empezar**: plan con el índice según la guía del máster, la revisión del proyecto fase a fase (terminada el 30/10/2026) y los hallazgos principales en [`docs/plan-memoria.md`](docs/plan-memoria.md) |
 
 ## El dataset
 
@@ -144,7 +144,7 @@ TFM_IA/
 ├── api/                 FastAPI: /predict, /explain, /prescribe (la lógica, en src/sistema.py)
 ├── dashboard/           Streamlit: app.py, que solo habla con la API
 ├── artifacts/           modelos y figuras generados (no versionado)
-└── docs/                documentación del dataset, anteproyecto, hoja de ruta, plan de la memoria, plantillas y fichas de papers
+└── docs/                documentación del dataset, anteproyecto, plan de la memoria, guía del dashboard, plantillas y fichas de papers
 ```
 
 ## Puesta en marcha
