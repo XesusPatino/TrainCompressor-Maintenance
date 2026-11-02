@@ -38,7 +38,6 @@ FROM dbo.Telemetria_MES AS t OUTER APPLY (SELECT TOP (1) i.tipo_fallo
                                           WHERE i.equipo_id  = t.equipo_id
                                             AND i.origen     <> N'informe_experto'
                                             AND i.confirmada = 1
-                                            AND i.origen    <> N'informe_experto'
                                             AND t.fecha_hora BETWEEN i.fecha_inicio AND i.fecha_fin
                                           ORDER BY i.incidencia_id) AS doc;
 GO
@@ -70,7 +69,6 @@ SELECT t.equipo_id,DATEADD(HOUR, DATEDIFF(HOUR, 0, t.fecha_hora), 0)   AS hora, 
 FROM dbo.Telemetria_MES AS t OUTER APPLY (SELECT TOP (1) 1 AS marca
                                           FROM dbo.Historico_Incidencias AS i
                                           WHERE i.equipo_id  = t.equipo_id
-                                            AND i.origen     <> N'informe_experto'                      
                                             AND i.confirmada = 1
                                             AND t.fecha_hora BETWEEN i.fecha_inicio AND i.fecha_fin) AS inc
 GROUP BY t.equipo_id, DATEADD(HOUR, DATEDIFF(HOUR, 0, t.fecha_hora), 0);

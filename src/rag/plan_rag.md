@@ -100,7 +100,7 @@ Al escribir el notebook se concretó la evaluación con alarmas, antes de ejecut
   |---|---|---|
   | TF-IDF | 0,37 | 0,36 |
   | Vectores preentrenados | 0,72 | 0,65 |
-  | Zero-shot | 0,35 | 0,31 |
+  | Zero-shot | 0,33 | 0,33 |
   | Word2Vec propio | 0,94 | 0,96 |
 
   - El umbral de TF-IDF elegido con las preguntas impares es 0,44 (el exacto, 0,4420, es la puntuación de P13).
@@ -113,7 +113,7 @@ Al escribir el notebook se concretó la evaluación con alarmas, antes de ejecut
 | TF-IDF | 70 % (14) | 100 % (20) |
 | Word2Vec propio | 65 % (13) | 95 % (19) |
 | Vectores preentrenados | 70 % (14) | 80 % (16) |
-| Zero-shot | 35 % (7) | 75 % (15) |
+| Zero-shot | 40 % (8) | 75 % (15) |
 
 - **El buscador elegido antes de verlas es el mejor:** TF-IDF empata en el primer puesto con los vectores preentrenados y es el único que pone una ficha correcta entre las tres primeras en las 20.
 - **Con TF-IDF y 0,44:** confianza alta en 6 de las 20 con respuesta (las 6 con una ficha correcta) y en 1 de las 8 sin respuesta (P51, el magnetotérmico); confianza baja en las otras 14 con respuesta (las 14 con una ficha correcta) y en 7 de las 8 sin respuesta; "no lo sé", ninguna.
