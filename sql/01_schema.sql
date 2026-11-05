@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Sistema Integrado de Mantenimiento Predictivo y Prescriptivo en Entornos MES mediante Aprendizaje Automático, XAI y RAG
+   Sistema Integrado de Mantenimiento Predictivo y Prescriptivo en Entornos MES mediante Aprendizaje Automático, XAI y Recuperación de Información
    Módulo 1: esquema de base de datos
    Autor: Xesús Patiño Martínez
 

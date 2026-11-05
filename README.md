@@ -3,6 +3,7 @@
 # Mantenimiento predictivo y prescriptivo del compresor de un tren
 
 **Trabajo Fin de Máster · Máster en Inteligencia Artificial**<br>
+<sub>Sistema Integrado de Mantenimiento Predictivo y Prescriptivo en Entornos MES mediante Aprendizaje Automático, XAI y Recuperación de Información: Aplicación al Compresor de un Tren (MetroPT-3)</sub><br><br>
 *Detecta la fuga de aire con horas de margen, explica por qué salta la alarma y le dice al operario qué comprobar.*
 
 ![Python](https://img.shields.io/badge/Python_3.11-3776AB?logo=python&logoColor=white)
