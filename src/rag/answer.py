@@ -7,7 +7,8 @@ Hay dos caminos, decididos con la evaluación de `notebooks/06_rag.ipynb`:
   no un buscador: con alarmas, buscar por texto no acertaba mejor que las propias señales.
 - Ante una pregunta escrita, las busca TF-IDF. Enseña las tres fichas más parecidas, 
   cada una con su frase más parecida a la pregunta y las palabras que comparten. 
-  Si la mejor no llega al umbral, responde "no lo sé".
+- Si la mejor no llega al umbral, las enseña con confianza baja. Si ninguna comparte
+  palabras con la pregunta, responde "no lo sé".
 
 Cada frase de la respuesta es una frase de una ficha, con su fuente. El asistente no 
 redacta nada, solo elige qué frases enseñar. 
@@ -22,8 +23,8 @@ from src.rag.alarm import FICHAS_POR_PATRON, describir, estado_senales, patron
 from src.rag.knowledge import fuentes_del_catalogo
 from src.rag.preprocess import limpiar
 
-# Umbral de "no lo sé" de TF-IDF, elegido con las preguntas impares de
-# `docs/rag/evaluacion/preguntas_autor.md`:
+# Umbral de confianza de TF-IDF, elegido con las preguntas impares de desarrollo (P01-P30)
+# de `docs/rag/evaluacion/preguntas_autor.md`:
 UMBRAL_CONFIANZA = 0.44
 
 # Fichas que se enseñan ante una pregunta: 

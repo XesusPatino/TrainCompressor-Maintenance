@@ -371,7 +371,7 @@ class Sistema:
         return _python(respuesta)
 
     def respuesta_pregunta(self, pregunta: str) -> dict:
-        """ "/prescribe" ante una pregunta escrita: TF-IDF, o «no lo sé»."""
+        """ "/prescribe" ante una pregunta escrita: las fichas de TF-IDF, con confianza alta o baja."""
         respuesta = responder_pregunta(pregunta, self.buscador, self.fichas)
         respuesta["texto"] = como_texto(respuesta, self.catalogo)
         return _python(respuesta)

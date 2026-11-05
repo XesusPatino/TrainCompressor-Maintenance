@@ -22,7 +22,7 @@ senales: DV_pressure, DV_eletric, TP3, LPS, Motor_current
 ## Qué comprobar
 
 - Las purgas y trampas de condensado: una trampa atascada en abierto deja escapar aire comprimido, y atascada en cerrado arrastra el condensado aguas abajo, donde puede dañar otros componentes. [DOE-SB] [CAC-F5]
-- El estado del secador: secadores, postenfriadores y separadores hay que secarlos y realizarles mantenimiento. [CAC-F5]
+- El estado del secador: secadores, postenfriadores y separadores se limpian y mantienen según las especificaciones del fabricante. [CAC-F5]
 - Las fugas se localizan con un detector acústico de ultrasonidos, que reconoce el silbido del aire, o con agua jabonosa aplicada con una brocha en las zonas sospechosas. [DOE-T3]
 
 ## Gravedad

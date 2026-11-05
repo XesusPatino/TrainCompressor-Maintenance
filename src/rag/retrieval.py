@@ -202,7 +202,7 @@ def leer_preguntas(ruta=PREGUNTAS_AUTOR) -> pd.DataFrame:
 
 
 def elegir_umbral(puntuaciones, en_alcance) -> float:
-    """Umbral de «no lo sé»: por debajo, el asistente no responde."""
+    """Umbral de confianza: por debajo, el asistente responde con confianza baja."""
     puntuaciones, en_alcance = np.asarray(puntuaciones), np.asarray(en_alcance, dtype=bool)
     if en_alcance.all() or not en_alcance.any():
         raise ValueError("Hacen falta preguntas en alcance y fuera de alcance para elegir el umbral")

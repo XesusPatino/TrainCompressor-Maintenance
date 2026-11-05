@@ -3,7 +3,7 @@
    Módulo 1: esquema de base de datos
    Autor: Xesús Patiño Martínez
 
-   Modelo de datos del sistema. Siete tablas en tres bloques:
+   Modelo de datos del sistema. Ocho tablas en tres bloques:
 
      Maestro        Equipos
      Operación      Telemetria_MES, Historico_Incidencias

@@ -84,7 +84,8 @@ def prescribe_alarma(peticion: Request, momento: datetime = MOMENTO):
 
 @app.post("/prescribe", summary="Pregunta escrita del operario")
 def prescribe_pregunta(peticion: Request, cuerpo: Pregunta):
-    """Las tres fichas más parecidas (TF-IDF), cada una con su frase más parecida y sus fuentes, o «no lo sé»."""
+    """Las tres fichas más parecidas (TF-IDF), cada una con su frase más parecida y sus fuentes, con confianza alta o baja.
+    "No lo sé" si ninguna comparte palabras con la pregunta."""
     return _responder(_sistema(peticion).respuesta_pregunta, cuerpo.pregunta)
 
 
@@ -95,7 +96,7 @@ class Decision(BaseModel):
 
 @app.post("/confirmar", summary="El operario confirma o descarta la alarma activa")
 def confirmar(peticion: Request, cuerpo: Decision):
-    """La decisión queda en `Historico_Incidencias` (origen «confirmacion_operario»)."""
+    """La decisión queda en `Historico_Incidencias` (origen "confirmacion_operario")."""
     return _responder(_sistema(peticion).confirmar, cuerpo.momento, cuerpo.averia)
 
 
