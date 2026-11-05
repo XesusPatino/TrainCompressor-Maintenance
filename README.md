@@ -1,6 +1,6 @@
 <div align="center">
 
-# Predictive and prescriptive maintenance for a train compressor
+# Predictive and Prescriptive Maintenance for a Train Compressor
 
 **Master's thesis · Master in Artificial Intelligence**<br>
 <sub>Integrated Predictive and Prescriptive Maintenance System for MES Environments using Machine Learning, XAI and Information Retrieval: Application to a Train Compressor (MetroPT-3)</sub><br><br>
