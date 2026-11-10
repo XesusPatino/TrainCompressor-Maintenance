@@ -3,7 +3,7 @@
 # Predictive and Prescriptive Maintenance for a Train Compressor
 
 **Master's thesis · Master in Artificial Intelligence**<br>
-<sub>Integrated Predictive and Prescriptive Maintenance System for MES Environments using Machine Learning, XAI and Information Retrieval: Application to a Train Compressor (MetroPT-3)</sub><br><br>
+<sub>Integrated Predictive and Prescriptive Maintenance System for MES Environments using Machine Learning, XAI and Information Retrieval: Application to a Train Compressor</sub><br><br>
 *Detects air leaks hours in advance, explains why each alarm fires and tells the operator what to check.*
 
 ![Python](https://img.shields.io/badge/Python_3.11-3776AB?logo=python&logoColor=white)
