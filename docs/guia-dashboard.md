@@ -2,7 +2,7 @@
 
 *Explica qué es cada parte, cómo se usa, de dónde sale cada dato y qué hacer si algo falla.*
 
-![Vista general del dashboard, con cada zona numerada](img/dashboard/00_vista_general.png)
+![Vista general del dashboard, con cada zona numerada](../artifacts/dashboard/00_vista_general.png)
 
 *Vista general en la avería del 15 de julio a las 17:21. Cada zona lleva el número de su sección en esta guía.*
 
@@ -127,16 +127,16 @@ El registro de 2020 tiene huecos, porque el tren estaba parado o fallaba la adqu
 
 ## 4. Cabecera: título, estado y leyenda
 
-![Cabecera con una alarma activa](img/dashboard/panel_cabecera.png)
+![Cabecera con una alarma activa](../artifacts/dashboard/panel_cabecera.png)
 
 - **Título y subtítulo.** La unidad que se vigila, el dataset y el minuto del reloj.
 - **La franja de estado** es lo primero que hay que mirar. Tiene cuatro colores:
 
-![Franja sin alarma, el 10 de junio a las 12:00](img/dashboard/cabecera_sin_alarma.png)
+![Franja sin alarma, el 10 de junio a las 12:00](../artifacts/dashboard/cabecera_sin_alarma.png)
 
-![Franja en aviso, el 5 de junio a las 10:05](img/dashboard/cabecera_aviso.png)
+![Franja en aviso, el 5 de junio a las 10:05](../artifacts/dashboard/cabecera_aviso.png)
 
-![Franja de datos no fiables, el 23 de junio a las 12:00](img/dashboard/cabecera_congelado.png)
+![Franja de datos no fiables, el 23 de junio a las 12:00](../artifacts/dashboard/cabecera_congelado.png)
 
 **En gris, "DATOS NO FIABLES":** el registro está congelado y repite la misma lectura, que no dice nada del compresor (ficha F6). No sale si hay una alarma activa, porque nunca se tapa una avería.
 
@@ -149,7 +149,7 @@ El registro de 2020 tiene huecos, porque el tren estaba parado o fallaba la adqu
 
 ## 5. Tabla de alarmas
 
-![Tabla de alarmas](img/dashboard/panel_alarmas.png)
+![Tabla de alarmas](../artifacts/dashboard/panel_alarmas.png)
 
 Todas las alarmas del XGBoost **desde el 1 de junio hasta el minuto del reloj**. No enseña las que todavía no han pasado: al principio de junio está vacía, y a final de julio tiene las 9 de la reproducción. 
 
@@ -180,7 +180,7 @@ Es la misma regla que se usó para evaluar el modelo en el notebook del modelo s
 
 ## 6. Barra de reproducción: el reloj simulado
 
-![Barra de reproducción](img/dashboard/panel_controles.png)
+![Barra de reproducción](../artifacts/dashboard/panel_controles.png)
 
 | Control | Para qué sirve |
 |---|---|
@@ -212,7 +212,7 @@ Para ver cómo cambia una alarma, salta al momento, retrocede con "−1 h" y pul
 
 ## 7. Esquema del equipo
 
-![Esquema del equipo en la firma B](img/dashboard/panel_esquema.png)
+![Esquema del equipo en la firma B](../artifacts/dashboard/panel_esquema.png)
 
 ### Qué representa:
 
@@ -260,19 +260,19 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 
 **Normal, con el compresor en carga** (10 de junio, 10:00). Todo en verde y el aire moviéndose:
 
-![Normal en carga](img/dashboard/esquema_1_normal_en_carga.png)
+![Normal en carga](../artifacts/dashboard/esquema_1_normal_en_carga.png)
 
 **Motor parado** (10 de junio, 12:00). El motor en gris y el aire quieto:
 
-![Motor parado](img/dashboard/esquema_2_motor_parado.png)
+![Motor parado](../artifacts/dashboard/esquema_2_motor_parado.png)
 
 **Firma A** (5 de junio, 10:12). Las torres en rojo con 2,14 bar de `DV_pressure` en carga, y la ficha F1:
 
-![Firma A](img/dashboard/esquema_3_firma_a.png)
+![Firma A](../artifacts/dashboard/esquema_3_firma_a.png)
 
 **Alarma todavía sin firma** (15 de julio, 14:55). Solo el compresor, en naranja: F7, gravedad sin determinar.
 
-![Sin firma](img/dashboard/esquema_4_sin_firma.png)
+![Sin firma](../artifacts/dashboard/esquema_4_sin_firma.png)
 
 **Firma B** (15 de julio, 17:21):
 - La tubería de consumidores en rojo (F2).
@@ -280,20 +280,20 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 - El compresor en naranja, porque casi no para.
 - El panel en naranja, con la luz de `LPS` encendida.
 
-![Firma B](img/dashboard/esquema_5_firma_b.png)
+![Firma B](../artifacts/dashboard/esquema_5_firma_b.png)
 
 **Avisos sin alarma** (17 de julio, 05:05). El arranque averiado, dos minutos antes de que se confirme la alarma:
 - El compresor está en naranja: 100 % en carga.
 - El panel y los depósitos también: `TP3` y `Reservoirs` a 5,5 bar, y `LPS` activo.
 - La probabilidad (0,71) ya supera el umbral, pero todavía no hay alarma: salta a las 05:07.
 
-![Avisos sin alarma](img/dashboard/esquema_6_aviso_sin_alarma.png)
+![Avisos sin alarma](../artifacts/dashboard/esquema_6_aviso_sin_alarma.png)
 
 ---
 
 ## 8. Probabilidad de avería frente al umbral
 
-![Probabilidad frente al umbral](img/dashboard/panel_probabilidad.png)
+![Probabilidad frente al umbral](../artifacts/dashboard/panel_probabilidad.png)
 
 - **La línea morada** es la probabilidad de avería que da el XGBoost.
 - **La línea roja discontinua** es el umbral, 0,25.
@@ -305,7 +305,7 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 
 ## 9. Telemetría del minuto y sus gráficas
 
-![Telemetría del minuto](img/dashboard/panel_telemetria.png)
+![Telemetría del minuto](../artifacts/dashboard/panel_telemetria.png)
 
 ### Las tarjetas:
 
@@ -339,7 +339,7 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 
 ## 10. Qué hacer
 
-![Qué hacer](img/dashboard/panel_que_hacer.png)
+![Qué hacer](../artifacts/dashboard/panel_que_hacer.png)
 
 **Solo tiene contenido cuando hay una alarma activa.** Es la respuesta del asistente con su **plantilla fija**:
 - No hay ningún modelo generativo.
@@ -372,7 +372,7 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 
 ## 11. Por qué ha saltado
 
-![Por qué ha saltado](img/dashboard/panel_por_que.png)
+![Por qué ha saltado](../artifacts/dashboard/panel_por_que.png)
 
 **Son los motivos del modelo, calculados con SHAP** (cuando hay alarma).
 
@@ -392,7 +392,7 @@ El asistente clasifica cada alarma con un **patrón de señales**. Cada patrón 
 
 ## 12. Pregunta al asistente
 
-![Pregunta al asistente](img/dashboard/panel_preguntar.png)
+![Pregunta al asistente](../artifacts/dashboard/panel_preguntar.png)
 
 **Un chat para preguntas escritas del operario.**
 
