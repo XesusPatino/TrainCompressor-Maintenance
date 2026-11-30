@@ -2,11 +2,6 @@
 
 Son preguntas que podría hacer el operario de mantenimiento, en su lenguaje, con la ficha que debería salir en cada caso.
 
-## Dos tandas de preguntas
-
-- **P01-P30, de desarrollo.** Las redactó Claude el 24/09/2026, a petición del autor, y se fijaron antes de ejecutar los buscadores con ellas. Después cambiaron dos veces: el 13/10, P25 pasó a esperar F6 en lugar de F7, y el 28/10 el autor retocó la redacción de casi todas, ya conociendo los resultados. Con ellas se comparan los buscadores y se elige el umbral de "no lo sé": con las impares, y se evalúa con las pares.
-- **P31-P58, de prueba.** Los temas y las fichas esperadas los propuso Claude el 28/10/2026, y la redacción final es del autor. Son 20 con respuesta en las fichas y 8 sin ella. Se fijaron antes de pasarlas por ningún buscador, y se pasaron una sola vez, el 28/10, con las fichas, el preprocesado y el umbral ya cerrados (`notebooks/06_rag.ipynb`, sección 6.2). No han intervenido en ninguna decisión. Si se cambia algo después de ver su resultado, dejan de ser una prueba y hay que declararlo.
-- **Cautela:** quien propuso los temas de prueba también escribió las fichas, así que estas preguntas pueden ser algo más fáciles que las de desarrollo.
 
 ## Cómo añadir preguntas
 

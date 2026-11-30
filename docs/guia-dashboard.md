@@ -524,7 +524,7 @@ Navegador   ──► Dashboard (Streamlit)    ──HTTP──► API (FastAPI)
 | Aviso azul "Sin datos desde las…". | Hueco en el registro de 2020. | Normal: se enseña el último minuto con datos. |
 | Franja gris "DATOS NO FIABLES". | El registro está congelado: repite la misma lectura. | Normal: no son datos del compresor, y se enseña el último minuto con datos reales (ficha F6). |
 | Streamlit dice que el puerto 8501 está ocupado. | Ya hay otro dashboard abierto. | Ciérralo con `Ctrl + C`, o usa `--server.port 8502`. |
-| La API no conecta con SQL Server. | El servicio de SQL Server está parado, o se lanza desde la consola Bash de Claude Code. | Arranca el servicio `SQL Server (SQLEXPRESS)` y lanza la API desde PowerShell. |
+| La API no conecta con SQL Server. | El servicio de SQL Server está parado. | Arranca el servicio `SQL Server (SQLEXPRESS)` y lanza la API desde PowerShell. |
 
 ---
 

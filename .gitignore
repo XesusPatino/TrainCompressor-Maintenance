@@ -22,7 +22,7 @@ docs/rag/fuentes/
 
 # --- Base de datos ---------------------------------------------------------
 # LocalDB crea sus ficheros fuera del proyecto; esto es solo una red de
-# seguridad para que nunca acaben en git (ni en OneDrive, ver CLAUDE.md).
+# seguridad para que nunca acaben en git.
 *.mdf
 *.ldf
 
